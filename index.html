@@ -1,0 +1,2407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SKIP — Rail-Flip Runner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-canvas: #FAF9F5;
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F6F4EE;
+    --text-primary: #191815;
+    --text-secondary: #6E6B64;
+    --text-tertiary: #9B978E;
+    --border-subtle: #E3E0D8;
+    --border-strong: #CBC6BA;
+    --accent: #C86446;
+    --accent-hover: #B55438;
+    --accent-soft: #F6EAE5;
+    --accent-text: #FFFFFF;
+    --shadow-sm: 0 1px 3px rgba(25, 24, 21, 0.04);
+    --shadow-md: 0 6px 20px rgba(25, 24, 21, 0.07);
+    --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --anim-fast: 140ms;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-theme="dark"] {
+    --bg-canvas: #1C1B18;
+    --bg-surface: #252420;
+    --bg-elevated: #2D2B26;
+    --text-primary: #F2F0EA;
+    --text-secondary: #A19D94;
+    --text-tertiary: #736F68;
+    --border-subtle: #3B3832;
+    --border-strong: #524E46;
+    --accent: #D87A5C;
+    --accent-hover: #E2886B;
+    --accent-soft: #3B2922;
+    --accent-text: #191815;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38);
+  }
+
+  .reduced-motion * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 120ms !important;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button {
+    font-family: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hidden { display: none !important; }
+
+  #app {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 16px;
+  }
+
+  .corner-tools {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 40;
+    display: flex;
+    gap: 8px;
+  }
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    box-shadow: var(--shadow-sm);
+    transition: all var(--anim-fast) var(--ease);
+  }
+  .icon-btn:hover { color: var(--text-primary); border-color: var(--border-strong); background: var(--bg-elevated); }
+  .icon-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Buttons & Cards */
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: 36px 26px 28px;
+    width: 100%;
+    max-width: 410px;
+    text-align: center;
+    margin: 0 auto;
+  }
+  .btn {
+    width: 100%;
+    min-height: 46px;
+    padding: 11px 18px;
+    border-radius: var(--radius-md);
+    font-size: 15px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background var(--anim-fast) var(--ease), border-color var(--anim-fast) var(--ease), transform var(--anim-fast) var(--ease);
+  }
+  .btn:active { transform: scale(0.985); }
+  .btn-primary { background: var(--accent); color: var(--accent-text); border: 1px solid transparent; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); }
+  .btn-secondary:hover { background: var(--bg-elevated); border-color: var(--border-strong); }
+  .btn-ghost { color: var(--text-secondary); font-size: 14px; min-height: 40px; padding: 8px 12px; border-radius: var(--radius-sm); }
+  .btn-ghost:hover { color: var(--text-primary); background: var(--bg-elevated); }
+  .btn-danger { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+  .btn-sm { min-height: 36px; padding: 6px 12px; font-size: 13px; width: auto; }
+
+  /* Homepage */
+  .wordmark {
+    font-family: var(--font-serif);
+    font-size: 50px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    color: var(--text-primary);
+  }
+  .wordmark-rule {
+    width: 36px;
+    height: 2px;
+    background: var(--accent);
+    margin: 14px auto 16px;
+    border-radius: 2px;
+  }
+  .tagline {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    max-width: 260px;
+    margin: 0 auto 22px;
+  }
+  .best-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 18px;
+  }
+  .best-pill strong { font-family: var(--font-serif); font-size: 15px; color: var(--text-primary); font-weight: 600; }
+  .home-actions { display: flex; flex-direction: column; gap: 10px; }
+  .home-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+  .home-sub .btn { font-size: 13px; min-height: 40px; padding: 8px 6px; }
+  .costume-stage {
+    border-radius: var(--radius-md); border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .costume-stage-cv {
+    width: 100%; height: 92px; display: block;
+    border-radius: var(--radius-sm); background: var(--bg-surface); border: 1px solid var(--border-subtle);
+  }
+  .costume-stage-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+  .costume-stage-title { font-family: var(--font-serif); font-size: 19px; color: var(--text-primary); line-height: 1.1; }
+  .costume-stage-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .costume-stage-gap { font-size: 11px; font-weight: 600; color: var(--accent); margin-top: 4px; }
+  .costume-item.previewing { border-color: var(--border-strong); box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .go-next {
+    padding: 9px 12px; border-radius: var(--radius-md);
+    background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+    text-align: left; font-size: 12px; color: var(--text-secondary);
+  }
+  .go-next-top { display: flex; justify-content: space-between; gap: 8px; color: var(--text-primary); font-weight: 500; }
+  .go-next-top span:last-child { color: var(--accent); font-weight: 600; }
+  .costume-list { display: flex; flex-direction: column; gap: 8px; max-height: 40dvh; overflow-y: auto; padding-right: 2px; }
+  .costume-item {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    border-radius: var(--radius-md); border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated); text-align: left;
+    transition: border-color var(--anim-fast) var(--ease), background var(--anim-fast) var(--ease);
+  }
+  .costume-item.unlocked { cursor: pointer; background: var(--bg-surface); }
+  .costume-item.unlocked:hover { border-color: var(--border-strong); }
+  .costume-item.equipped { border-color: var(--accent); background: var(--accent-soft); }
+  .costume-item.locked { opacity: 0.72; }
+  .costume-preview { width: 72px; height: 28px; flex-shrink: 0; border-radius: 6px; background: var(--bg-canvas); border: 1px solid var(--border-subtle); }
+  .costume-info { flex: 1; min-width: 0; }
+  .costume-name { font-size: 14px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 6px; }
+  .costume-req { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .costume-prog { height: 3px; background: var(--border-subtle); border-radius: 99px; margin-top: 5px; overflow: hidden; }
+  .costume-prog > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .costume-tag { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 7px; border-radius: 999px; flex-shrink: 0; }
+  .costume-tag.eq { background: var(--accent); color: var(--accent-text); }
+  .costume-tag.av { background: var(--bg-elevated); color: var(--text-secondary); border: 1px solid var(--border-subtle); }
+  .costume-tag.lk { color: var(--text-tertiary); }
+  .go-unlock {
+    padding: 10px 12px; border-radius: var(--radius-md);
+    background: var(--accent-soft); border: 1px solid var(--accent);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 13px; text-align: left;
+  }
+  .go-unlock strong { display: block; color: var(--text-primary); }
+  .go-unlock span { font-size: 11px; color: var(--text-secondary); }
+  .tiny-hint {
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+  .maker-note {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+  .discord-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-weight: 500;
+    font-size: 11.5px;
+    transition: border-color var(--anim-fast) var(--ease), background var(--anim-fast) var(--ease);
+  }
+  .discord-chip:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  /* Game Stage */
+  #screenGame {
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    touch-action: manipulation;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    max-width: 960px;
+  }
+  .game-hud {
+    width: 100%;
+    max-width: 820px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .hud-group { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .hud-btns { flex-shrink: 0; }
+  .hud-item { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+  .hud-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); }
+  .hud-val { font-family: var(--font-serif); font-size: 24px; font-weight: 500; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .hud-val.accent { color: var(--accent); }
+  .mult-badge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+    transition: all 140ms var(--ease);
+    align-self: center;
+  }
+  .mult-badge.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .hud-btns { display: flex; gap: 6px; }
+
+  .corridor-wrap {
+    width: 100%;
+    max-width: 820px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    touch-action: none;
+  }
+  canvas#gameCanvas {
+    display: block;
+    width: 100%;
+    height: clamp(230px, 42dvh, 330px);
+  }
+
+  .tut-pill {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg-surface);
+    border: 1px solid var(--accent);
+    color: var(--text-primary);
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: var(--shadow-sm);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .countdown-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(250, 249, 245, 0.55);
+    backdrop-filter: blur(2px);
+    font-family: var(--font-serif);
+    font-size: 64px;
+    color: var(--accent);
+    pointer-events: none;
+  }
+  [data-theme="dark"] .countdown-overlay { background: rgba(28, 27, 24, 0.55); }
+
+  .play-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    min-height: 22px;
+  }
+
+  /* Modals */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(25, 24, 21, 0.34);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 80;
+  }
+  [data-theme="dark"] .overlay { background: rgba(0, 0, 0, 0.55); }
+  .modal-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: 24px 22px;
+    width: 100%;
+    max-width: 400px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal-title {
+    font-family: var(--font-serif);
+    font-size: 26px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .badge-new {
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-box {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+  .stat-box .lbl { font-size: 11px; color: var(--text-secondary); }
+  .stat-box .val { font-family: var(--font-serif); font-size: 22px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 14px;
+    text-align: left;
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-desc { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .toggle {
+    width: 44px; height: 24px; border-radius: 999px;
+    background: var(--border-strong); position: relative; flex-shrink: 0;
+    transition: background var(--anim-fast) var(--ease);
+  }
+  .toggle::after {
+    content: ""; position: absolute; top: 3px; left: 3px;
+    width: 18px; height: 18px; border-radius: 50%; background: #FFF;
+    transition: transform var(--anim-fast) var(--ease);
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle.on::after { transform: translateX(20px); }
+  input[type="range"] { accent-color: var(--accent); width: 115px; }
+  .inline-confirm {
+    padding: 12px; border-radius: var(--radius-sm);
+    background: var(--accent-soft); border: 1px solid var(--accent);
+    display: flex; flex-direction: column; gap: 10px; font-size: 13px; text-align: left;
+  }
+  .inline-confirm .row { display: flex; gap: 8px; }
+  .records-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .records-table th { text-align: left; font-weight: 500; color: var(--text-secondary); padding: 6px 4px; border-bottom: 1px solid var(--border-subtle); }
+  .records-table td { padding: 6px 4px; border-bottom: 1px solid var(--border-subtle); }
+  .records-table tr:last-child td { border-bottom: none; }
+
+  @media (max-width: 460px) {
+    .game-hud { padding: 8px 10px; gap: 6px; }
+    .hud-group { gap: 10px; }
+    .hud-label { font-size: 9px; letter-spacing: 0.05em; }
+    .hud-val { font-size: 18px; }
+    .mult-badge { font-size: 11px; padding: 2px 6px; }
+    .hud-btns { gap: 4px; }
+    .hud-btns .icon-btn { width: 32px; height: 32px; }
+    .hud-btns .icon-btn svg { width: 15px; height: 15px; }
+    .wordmark { font-size: 42px; }
+  }
+  @media (max-width: 355px) {
+    .hud-group { gap: 8px; }
+    .hud-val { font-size: 16px; }
+    .hud-btns .icon-btn { width: 29px; height: 29px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="corner-tools" id="homeCorner">
+    <button class="icon-btn" id="homeThemeBtn" aria-label="Toggle theme"></button>
+  </div>
+
+  <!-- HOMEPAGE -->
+  <section id="screenHome" class="card">
+    <h1 class="wordmark">SKIP</h1>
+    <div class="wordmark-rule"></div>
+    <p class="tagline">One tap snaps between rails. Slip past pins, chase near-misses, go again.</p>
+    <div class="best-pill hidden" id="homeBestPill">Best <strong id="homeBestVal">0</strong></div>
+    <div class="home-actions">
+      <button class="btn btn-primary" id="btnPlay">Play</button>
+      <div class="home-sub">
+        <button class="btn btn-secondary" id="btnCostumes">Costumes</button>
+        <button class="btn btn-secondary" id="btnTutorial">Tutorial</button>
+        <button class="btn btn-secondary" id="btnRecords">Records</button>
+        <button class="btn btn-secondary" id="btnSettingsHome">Settings</button>
+      </div>
+    </div>
+    <p class="tiny-hint">Tap anywhere or press Space to flip</p>
+    <div class="maker-note">
+      Feedback or ideas? Reach the maker on Discord:<br>
+      <button class="discord-chip" id="btnCopyDiscordHome" title="Copy Discord username">hedden_101</button>
+    </div>
+  </section>
+
+  <!-- GAMEPLAY / TUTORIAL -->
+  <section id="screenGame" class="hidden">
+    <div class="game-hud">
+      <div class="hud-group">
+        <div class="hud-item"><span class="hud-label">Score</span><span class="hud-val" id="hudScore">0</span></div>
+        <div class="hud-item"><span class="hud-label">Dist</span><span class="hud-val" id="hudDist">0m</span></div>
+        <div class="hud-item"><span class="hud-label">Stage</span><span class="hud-val" id="hudStage">1</span></div>
+        <span class="mult-badge" id="hudMult">×1</span>
+      </div>
+      <div class="hud-btns">
+        <button class="icon-btn" id="btnGameMute" aria-label="Mute sound"></button>
+        <button class="icon-btn" id="btnGameTheme" aria-label="Toggle theme"></button>
+        <button class="icon-btn" id="btnPause" aria-label="Pause"></button>
+      </div>
+    </div>
+
+    <div class="corridor-wrap" id="corridorWrap">
+      <canvas id="gameCanvas" aria-label="SKIP game corridor"></canvas>
+      <div class="tut-pill hidden" id="tutPill"></div>
+      <div class="countdown-overlay hidden" id="resumeCount">3</div>
+    </div>
+
+    <div class="play-footer" id="playFooter">
+      <span id="footerHint">Tap anywhere or press Space to flip</span>
+      <button class="btn btn-ghost btn-sm hidden" id="btnExitTut">Exit Tutorial</button>
+    </div>
+  </section>
+</div>
+
+<!-- PAUSE MODAL -->
+<div class="overlay hidden" id="modalPause">
+  <div class="modal-card">
+    <div class="modal-title">Paused</div>
+    <button class="btn btn-primary" id="btnResume">Resume</button>
+    <button class="btn btn-secondary" id="btnPauseSettings">Settings</button>
+    <button class="btn btn-secondary" id="btnPauseRestart">Restart</button>
+    <button class="btn btn-ghost" id="btnPauseHome">Home</button>
+    <div class="inline-confirm hidden" id="pauseRestartConfirm">
+      <span>Restart this run from 0m?</span>
+      <div class="row">
+        <button class="btn btn-secondary btn-sm" style="flex:1" id="btnCancelRestart">Cancel</button>
+        <button class="btn btn-danger btn-sm" style="flex:1" id="btnDoRestart">Restart</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="overlay hidden" id="modalSettings">
+  <div class="modal-card">
+    <div class="modal-title">Settings</div>
+    <div>
+      <div class="setting-row">
+        <div><div>Dark Theme</div><div class="setting-desc">Warm charcoal drafting board</div></div>
+        <button class="toggle" id="togTheme" aria-label="Dark theme"></button>
+      </div>
+      <div class="setting-row">
+        <div><div>SFX Volume</div><div class="setting-desc">Sound effects only · No music</div></div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input type="range" id="rngVolume" min="0" max="100" value="70" aria-label="SFX volume">
+          <button class="icon-btn" id="btnModalMute" style="width:32px;height:32px;" aria-label="Mute sound"></button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><div>Reduced Motion</div><div class="setting-desc">No ink trail or impact shake</div></div>
+        <button class="toggle" id="togMotion" aria-label="Reduced motion"></button>
+      </div>
+      <div class="setting-row">
+        <div><div>Saved Records</div><div class="setting-desc">Best score &amp; last 10 runs</div></div>
+        <button class="btn btn-danger btn-sm" id="btnClearRecords">Clear</button>
+      </div>
+    </div>
+    <div class="inline-confirm hidden" id="clearRecordsConfirm">
+      <span>Clear all saved personal records?</span>
+      <div class="row">
+        <button class="btn btn-secondary btn-sm" style="flex:1" id="btnCancelClear">Cancel</button>
+        <button class="btn btn-danger btn-sm" style="flex:1" id="btnDoClear">Clear</button>
+      </div>
+    </div>
+    <div class="maker-note" style="margin-top:2px; text-align:center;">
+      Feedback or want to reach the maker? Discord:
+      <button class="discord-chip" id="btnCopyDiscordSettings" style="margin-left:4px;">hedden_101</button>
+    </div>
+    <button class="btn btn-primary" id="btnCloseSettings">Done</button>
+  </div>
+</div>
+
+<!-- RECORDS MODAL -->
+<div class="overlay hidden" id="modalRecords">
+  <div class="modal-card">
+    <div class="modal-title">Records</div>
+    <div class="stat-grid" id="recordsGrid"></div>
+    <div id="recentRunsWrap"></div>
+    <button class="btn btn-primary" id="btnCloseRecords">Close</button>
+  </div>
+</div>
+
+<!-- COSTUMES MODAL -->
+<div class="overlay hidden" id="modalCostumes">
+  <div class="modal-card">
+    <div class="modal-title">
+      <span>Costumes</span>
+      <span class="badge-new" id="costumeCountBadge">1 / 8</span>
+    </div>
+    <div class="costume-stage">
+      <canvas class="costume-stage-cv" id="costumeStageCv" width="340" height="92"></canvas>
+      <div class="costume-stage-meta">
+        <div style="min-width:0;flex:1;">
+          <div class="costume-stage-title" id="csTitle">Graphite</div>
+          <div class="costume-stage-desc" id="csDesc">Classic drafting ink</div>
+          <div class="costume-stage-gap hidden" id="csGap"></div>
+          <div class="costume-prog hidden" id="csProgWrap"><span id="csProgBar" style="width:0%"></span></div>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btnStageAction">Active</button>
+      </div>
+    </div>
+    <div class="costume-list" id="costumeList"></div>
+    <button class="btn btn-secondary" id="btnCloseCostumes">Done</button>
+  </div>
+</div>
+
+<!-- GAME OVER MODAL -->
+<div class="overlay hidden" id="modalGameOver">
+  <div class="modal-card">
+    <div class="modal-title">
+      <span>Run Ended</span>
+      <span class="badge-new hidden" id="goNewRecord">New Record</span>
+    </div>
+    <div class="stat-grid" id="goStatsGrid"></div>
+    <div class="go-unlock hidden" id="goUnlockBanner">
+      <div><strong id="goUnlockTitle">New Costume</strong><span id="goUnlockSub">Unlocked!</span></div>
+      <button class="btn btn-primary btn-sm" id="btnEquipUnlocked">Equip</button>
+    </div>
+    <div class="go-next hidden" id="goNextUnlock">
+      <div class="go-next-top"><span id="goNextName">Next: Terracotta</span><span id="goNextLeft">120 pts away</span></div>
+      <div class="costume-prog"><span id="goNextBar" style="width:0%"></span></div>
+    </div>
+    <button class="btn btn-primary" id="btnPlayAgain">Play Again</button>
+    <button class="btn btn-ghost" id="btnGoHome">Home</button>
+    <span style="font-size:11px; color:var(--text-tertiary); text-align:center;">Press Space or Enter to restart instantly</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const KEYS = {
+    RECORDS: 'skip_records_v1',
+    SETTINGS: 'skip_settings_v1'
+  };
+
+  const ICONS = {
+    sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+    moon: '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+    vol: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+    mute: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>'
+  };
+
+  const DEFAULT_SETTINGS = { theme: 'light', sfxVolume: 0.7, muted: false, reducedMotion: false, seenOnboarding: false, equippedCostume: 'graphite' };
+  const DEFAULT_RECORDS = { bestScore: 0, bestDistance: 0, highestStage: 0, bestNearMissStreak: 0, totalRuns: 0, totalNearMisses: 0, longestTimeSeconds: 0, recentRuns: [] };
+
+  const Storage = {
+    read(key, fb) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return structuredClone(fb);
+        const p = JSON.parse(raw);
+        return (p && typeof p === 'object') ? { ...structuredClone(fb), ...p } : structuredClone(fb);
+      } catch { return structuredClone(fb); }
+    },
+    write(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} }
+  };
+
+  let settings = Storage.read(KEYS.SETTINGS, DEFAULT_SETTINGS);
+  let records = Storage.read(KEYS.RECORDS, DEFAULT_RECORDS);
+
+  /* === AUDIO (Web Audio API SFX only) === */
+  const AudioEngine = (() => {
+    let ctx = null;
+    function ensure() {
+      if (settings.muted || settings.sfxVolume <= 0) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+    function tone(f1, f2, dur, type = 'sine', gain = 0.14, delay = 0) {
+      const c = ensure(); if (!c) return;
+      const t = c.currentTime + delay;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f1, t);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+      const peak = gain * settings.sfxVolume;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    }
+    return {
+      unlock() { ensure(); },
+      flip(goingUp) { goingUp ? tone(280, 440, 0.055, 'triangle', 0.12) : tone(400, 220, 0.055, 'triangle', 0.12); },
+      nearMiss(mult) {
+        const lift = 1 + (mult - 1) * 0.12;
+        tone(740 * lift, 1120 * lift, 0.11, 'sine', 0.11);
+      },
+      stageUp() { tone(440, 440, 0.14, 'triangle', 0.11, 0); tone(587, 587, 0.22, 'triangle', 0.12, 0.1); },
+      impact() { tone(140, 68, 0.22, 'sawtooth', 0.12); },
+      tick() { tone(900, 820, 0.035, 'sine', 0.05); }
+    };
+  })();
+
+  /* === LOGICAL CONSTANTS (GDD §2 & §6) === */
+  const LOG_H = 260;
+  const RAIL_TOP = 48;
+  const RAIL_BOT = 212;
+  const STONE_SIZE = 28;
+  const STONE_HIT = 22;
+  const SNAP_DUR = 0.095; // 95ms
+  const NEAR_MISS_WIN = 68;
+  const HITSTOP_DUR = 0.11;
+
+  /* === SNAKE COSTUMES (Unlocked by Best Score) === */
+  const COSTUMES = [
+    { id: 'graphite',   tier: 1, name: 'Graphite',         unlock: 0,    desc: 'Classic drafting ink',                 body: null,      body2: null,      spine: 'accent',  brow: 'accent',  outline: null,      tongue: 'accent',  style: 'dots' },
+    { id: 'terracotta', tier: 2, name: 'Terracotta',       unlock: 400,  desc: 'Warm kiln clay & cream dots',          body: '#C86446', body2: '#B04F33', spine: '#FAF9F5', brow: '#191815', outline: null,      tongue: '#191815', style: 'dots' },
+    { id: 'nib',        tier: 3, name: 'Fountain Nib',     unlock: 1000, desc: 'Brass rim & split-nib fins',           body: '#272420', body2: '#3D372F', spine: '#C6A15B', brow: '#FAF9F5', outline: '#C6A15B', tongue: '#C6A15B', style: 'line',   fins: 1 },
+    { id: 'linen',      tier: 4, name: 'Linen Ribbon',     unlock: 1800, desc: 'Stitched paper ribbon & ink border',   body: '#F4F1E8', body2: '#E4DEC9', spine: '#191815', brow: '#C86446', outline: '#191815', tongue: '#C86446', style: 'stitch' },
+    { id: 'brass',      tier: 5, name: 'Brass Draft',      unlock: 2800, desc: 'Metallic brass & riveted rings',       body: '#C9A45C', body2: '#8C6A2E', spine: '#FAF9F5', brow: '#191815', outline: '#5C441B', tongue: '#C86446', style: 'rings',  sparks: 'gold' },
+    { id: 'sage',       tier: 6, name: 'Sage Leaf',        unlock: 4200, desc: 'Botanical veins, crest & pollen',      body: '#708A6C', body2: '#3D523B', spine: '#EEF4EA', brow: '#D87A5C', outline: '#2F422D', tongue: '#D87A5C', style: 'leaf',   fins: 1, sparks: 'ivory' },
+    { id: 'midnight',   tier: 7, name: 'Midnight Foil',    unlock: 6000, desc: 'Indigo lacquer, gold foil & aura',     body: '#354569', body2: '#171E30', spine: '#E8C97A', brow: '#E8C97A', outline: '#E8C97A', tongue: '#E8C97A', style: 'foil',   fins: 2, aura: '#E8C97A', sparks: 'gold' },
+    { id: 'sovereign',  tier: 8, name: 'Gilded Sovereign', unlock: 8500, desc: 'Starry night sky & golden stardust',   body: '#2A2140', body2: '#0D0B14', spine: '#F5D68E', brow: '#D87A5C', outline: '#EAB962', tongue: '#F5D68E', style: 'starry', fins: 2, aura: '#F5D68E', halo: true, sparks: 'star' }
+  ];
+
+  // Shared snake painter for Game Canvas & Live Costume Preview Stage
+  function paintSnake(c, pts, headX, headY, headAngle, eyeY, cos, pal, t, isHit, isReduced) {
+    const cc = resolveCostumeColors(cos, pal);
+    const bodyColor = isHit ? pal.accent : cc.body;
+    const bodyGrad = (!isHit && cos.body2 && pts.length > 1)
+      ? (() => {
+          const g = c.createLinearGradient(pts[0].x, pts[0].y, headX, headY);
+          g.addColorStop(0, cos.body2);
+          g.addColorStop(1, cos.body);
+          return g;
+        })()
+      : bodyColor;
+
+    // Soft aura glow (Tier 7+)
+    if (cos.aura && !isHit) {
+      c.save();
+      c.strokeStyle = cos.aura;
+      c.globalAlpha = 0.14;
+      c.lineCap = 'round';
+      c.lineWidth = 26;
+      c.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        if (i === 0) c.moveTo(pts[i].x, pts[i].y); else c.lineTo(pts[i].x, pts[i].y);
+      }
+      c.stroke();
+      c.restore();
+    }
+
+    // Golden Sovereign visible halo ring (Tier 8)
+    if (cos.halo && !isHit) {
+      c.save();
+      c.strokeStyle = cc.spine;
+      c.globalAlpha = 0.68;
+      c.lineWidth = 2.0;
+      c.beginPath();
+      c.arc(headX, headY, 22 + (isReduced ? 0 : Math.sin(t * 4) * 1.4), 0, Math.PI * 2);
+      c.stroke();
+      c.globalAlpha = 0.25;
+      c.lineWidth = 5;
+      c.beginPath();
+      c.arc(headX, headY, 22 + (isReduced ? 0 : Math.sin(t * 4) * 1.4), 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+
+    // Outline pass
+    if (cc.outline && !isHit) {
+      for (let i = 1; i < pts.length; i++) {
+        const u = i / Math.max(1, pts.length - 1);
+        c.strokeStyle = cc.outline;
+        c.lineCap = 'round';
+        c.lineWidth = 6.5 + u * 15;
+        c.beginPath(); c.moveTo(pts[i - 1].x, pts[i - 1].y); c.lineTo(pts[i].x, pts[i].y); c.stroke();
+      }
+    }
+
+    // Core body pass
+    for (let i = 1; i < pts.length; i++) {
+      const u = i / Math.max(1, pts.length - 1);
+      c.strokeStyle = bodyGrad;
+      c.lineCap = 'round';
+      c.lineWidth = 4 + u * 13.5;
+      c.beginPath(); c.moveTo(pts[i - 1].x, pts[i - 1].y); c.lineTo(pts[i].x, pts[i].y); c.stroke();
+    }
+
+    // Spine patterns (progressive exotic detail)
+    if (!isHit && pts.length > 3) {
+      if (cos.style === 'dots') {
+        c.fillStyle = cc.spine;
+        for (let i = Math.max(2, Math.floor(pts.length * 0.28)); i < pts.length - 1; i += 4) {
+          const u = i / (pts.length - 1);
+          c.beginPath(); c.arc(pts[i].x, pts[i].y, 1.4 + u * 1.3, 0, Math.PI * 2); c.fill();
+        }
+      } else if (cos.style === 'line') {
+        c.strokeStyle = cc.spine; c.lineWidth = 1.6;
+        c.beginPath();
+        for (let i = 3; i < pts.length; i++) {
+          if (i === 3) c.moveTo(pts[i].x, pts[i].y); else c.lineTo(pts[i].x, pts[i].y);
+        }
+        c.stroke();
+      } else if (cos.style === 'stitch') {
+        c.strokeStyle = cc.spine; c.lineWidth = 1.3;
+        for (let i = 3; i < pts.length - 1; i += 3) {
+          const pt = pts[i];
+          c.beginPath(); c.moveTo(pt.x - 3, pt.y - 3); c.lineTo(pt.x + 3, pt.y + 3); c.stroke();
+        }
+      } else if (cos.style === 'rings') {
+        for (let i = 3; i < pts.length - 1; i += 4) {
+          const pt = pts[i];
+          const u = i / (pts.length - 1);
+          c.fillStyle = cc.spine;
+          c.beginPath(); c.arc(pt.x, pt.y, 2 + u * 1.4, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = cos.outline; c.lineWidth = 1; c.stroke();
+        }
+      } else if (cos.style === 'leaf') {
+        c.strokeStyle = cc.spine; c.lineWidth = 1.3;
+        for (let i = 3; i < pts.length - 1; i += 3) {
+          const pt = pts[i];
+          c.beginPath();
+          c.moveTo(pt.x - 4, pt.y - 3.5); c.lineTo(pt.x + 1, pt.y); c.lineTo(pt.x - 4, pt.y + 3.5);
+          c.stroke();
+        }
+      } else if (cos.style === 'foil') {
+        c.strokeStyle = cc.spine; c.lineWidth = 1.8; c.setLineDash([4, 3]);
+        c.beginPath();
+        for (let i = 2; i < pts.length; i++) {
+          if (i === 2) c.moveTo(pts[i].x, pts[i].y); else c.lineTo(pts[i].x, pts[i].y);
+        }
+        c.stroke(); c.setLineDash([]);
+      } else if (cos.style === 'starry') {
+        // Starry night sky twinkling inside the Sovereign's body
+        for (let i = 2; i < pts.length; i += 2) {
+          const pt = pts[i];
+          const u = i / (pts.length - 1);
+          const oy = Math.sin(i * 2.7) * (2.2 + u * 3.8);
+          const twinkle = isReduced ? 1 : (0.55 + 0.45 * Math.sin(t * 7 + i * 1.9));
+          c.save();
+          c.globalAlpha = twinkle;
+          c.fillStyle = (i % 4 === 0) ? '#FFFFFF' : cc.spine;
+          c.beginPath();
+          c.arc(pt.x, pt.y + oy, (i % 6 === 0) ? 1.8 : 1.1, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+      }
+    }
+
+    // Floating trailing sparks / stardust (Tier 5+)
+    if (cos.sparks && !isHit && !isReduced && pts.length > 4) {
+      const sparkCount = cos.sparks === 'star' ? 5 : 3;
+      for (let k = 0; k < sparkCount; k++) {
+        const idx = Math.floor(((t * 14 + k * 7) % (pts.length - 2)));
+        const base = pts[idx];
+        const sy = base.y + Math.sin(t * 6 + k * 2.3) * (cos.sparks === 'star' ? 14 : 10);
+        const sx = base.x - k * 3;
+        c.save();
+        c.globalAlpha = 0.55 + 0.4 * Math.sin(t * 9 + k);
+        c.fillStyle = cos.sparks === 'ivory' ? '#EEF4EA' : (k % 2 === 0 ? '#FFFFFF' : cc.spine);
+        if (cos.sparks === 'star') {
+          // Crisp 4-point star glint
+          const r = 3.2;
+          c.beginPath();
+          c.moveTo(sx, sy - r); c.lineTo(sx + r * 0.3, sy - r * 0.3);
+          c.lineTo(sx + r, sy); c.lineTo(sx + r * 0.3, sy + r * 0.3);
+          c.lineTo(sx, sy + r); c.lineTo(sx - r * 0.3, sy + r * 0.3);
+          c.lineTo(sx - r, sy); c.lineTo(sx - r * 0.3, sy - r * 0.3);
+          c.closePath(); c.fill();
+        } else {
+          c.beginPath(); c.arc(sx, sy, 1.6, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+      }
+    }
+
+    // Head transform
+    c.save();
+    c.translate(headX, headY);
+    c.rotate(headAngle);
+
+    // Tongue
+    if (!isReduced && ((typeof headAngle === 'number' && Math.abs(headAngle) > 0.05) || Math.sin(t * 6.5) > 0.85)) {
+      c.strokeStyle = cc.tongue; c.lineWidth = 1.6; c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(13, 0); c.lineTo(22, 0);
+      c.moveTo(22, 0); c.lineTo(26, -3.5);
+      c.moveTo(22, 0); c.lineTo(26, 3.5);
+      c.stroke();
+    }
+
+    // Progressive crests / crown fins
+    if (cos.fins && !isHit) {
+      c.fillStyle = cc.spine;
+      c.beginPath();
+      c.moveTo(-10, -8); c.lineTo(-19, -15); c.lineTo(-5, -10);
+      c.moveTo(-10, 8); c.lineTo(-19, 15); c.lineTo(-5, 10);
+      c.fill();
+      if (cos.fins >= 2) {
+        c.fillStyle = cos.style === 'starry' ? '#FFFFFF' : cc.brow;
+        c.beginPath();
+        c.moveTo(-4, -10); c.lineTo(-9, -18); c.lineTo(2, -11);
+        c.moveTo(-4, 10); c.lineTo(-9, 18); c.lineTo(2, 11);
+        c.fill();
+      }
+    }
+
+    // Head shape
+    c.fillStyle = isHit ? pal.accent : cc.body;
+    roundRect(c, -14, -11, 30, 22, 10); c.fill();
+    if (cc.outline && !isHit) { c.strokeStyle = cc.outline; c.lineWidth = 1.6; c.stroke(); }
+
+    // Sovereign head star specks + floating golden crown & halo
+    if (cos.style === 'starry' && !isHit) {
+      c.fillStyle = '#FFFFFF';
+      c.beginPath(); c.arc(-2, -6, 1.3, 0, Math.PI * 2); c.arc(-8, 5, 1, 0, Math.PI * 2); c.fill();
+
+      const bob = isReduced ? 0 : Math.sin(t * 5) * 1.2;
+      const cy = -15 + bob;
+      // Floating glowing crown
+      c.save();
+      c.translate(1, cy);
+      c.fillStyle = '#F5D68E';
+      c.strokeStyle = '#9C7022';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(-9, 2);
+      c.lineTo(-10.5, -6);
+      c.lineTo(-4.5, -1.5);
+      c.lineTo(0, -8.5);
+      c.lineTo(4.5, -1.5);
+      c.lineTo(10.5, -6);
+      c.lineTo(9, 2);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      // Tiny ivory/white pearl tips on the 3 crown peaks
+      c.fillStyle = '#FFFFFF';
+      c.beginPath();
+      c.arc(-10.5, -6.5, 1.2, 0, Math.PI * 2);
+      c.arc(0, -9.2, 1.5, 0, Math.PI * 2);
+      c.arc(10.5, -6.5, 1.2, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    // Brow accent
+    c.fillStyle = isHit ? pal.surface : cc.brow;
+    roundRect(c, -6, -3.5, 9, 7, 3); c.fill();
+
+    // Eye
+    c.fillStyle = pal.surface;
+    c.beginPath(); c.arc(8, eyeY, 2.7, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#191815';
+    c.beginPath(); c.arc(9, eyeY, 1.2, 0, Math.PI * 2); c.fill();
+
+    c.restore();
+  }
+
+  function getActiveCostume(pal) {
+    const found = COSTUMES.find(c => c.id === settings.equippedCostume);
+    if (!found || records.bestScore < found.unlock) return COSTUMES[0];
+    return found;
+  }
+  function resolveCostumeColors(c, pal) {
+    const pick = (v, fb) => v === 'accent' ? pal.accent : v === 'surface' ? pal.surface : v === 'text' ? pal.text : (v || fb);
+    return {
+      body: pick(c.body, pal.text),
+      spine: pick(c.spine, pal.accent),
+      brow: pick(c.brow, pal.accent),
+      outline: c.outline ? pick(c.outline, pal.borderStrong) : null,
+      tongue: pick(c.tongue, pal.accent)
+    };
+  }
+  let lastUnlockedId = null;
+
+  const STAGES = [
+    { stage: 1, minM: 0,    maxM: 125,  sMin: 330, sMax: 375, gapF: 2.9 },
+    { stage: 2, minM: 125,  maxM: 300,  sMin: 375, sMax: 425, gapF: 2.6 },
+    { stage: 3, minM: 300,  maxM: 520,  sMin: 425, sMax: 470, gapF: 2.35 },
+    { stage: 4, minM: 520,  maxM: 780,  sMin: 470, sMax: 515, gapF: 2.2 },
+    { stage: 5, minM: 780,  maxM: 1100, sMin: 515, sMax: 555, gapF: 2.1 },
+    { stage: 6, minM: 1100, maxM: 1450, sMin: 555, sMax: 595, gapF: 2.05 },
+    { stage: 7, minM: 1450, maxM: 999999, sMin: 595, sMax: 670, gapF: 2.0 }
+  ];
+
+  function getStageInfo(distM) {
+    for (const s of STAGES) if (distM < s.maxM || s.stage === 7) {
+      const span = s.stage === 7 ? 1500 : (s.maxM - s.minM);
+      const t = Math.min(1, Math.max(0, (distM - s.minM) / span));
+      return { stage: s.stage, speed: s.sMin + (s.sMax - s.sMin) * t, gapF: s.gapF };
+    }
+    return { stage: 1, speed: 330, gapF: 2.9 };
+  }
+
+  /* === CANVAS SETUP === */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let viewW = 760, viewH = 260, scale = 1, logW = 760;
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    viewW = rect.width;
+    viewH = rect.height;
+    scale = viewH / LOG_H;
+    logW = viewW / scale;
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function palette() {
+    const cs = getComputedStyle(document.documentElement);
+    return {
+      surface: cs.getPropertyValue('--bg-surface').trim(),
+      canvas: cs.getPropertyValue('--bg-canvas').trim(),
+      text: cs.getPropertyValue('--text-primary').trim(),
+      sec: cs.getPropertyValue('--text-secondary').trim(),
+      border: cs.getPropertyValue('--border-subtle').trim(),
+      borderStrong: cs.getPropertyValue('--border-strong').trim(),
+      accent: cs.getPropertyValue('--accent').trim(),
+      accentSoft: cs.getPropertyValue('--accent-soft').trim()
+    };
+  }
+
+  /* === SIMULATION STATE === */
+  let mode = 'home'; // 'home' | 'play' | 'tutorial' | 'paused' | 'countdown' | 'hitstop' | 'gameover'
+  let rafId = null;
+  let lastTs = 0;
+  let resumeReturn = 'home';
+
+  let run = null;
+  let tut = null;
+
+  function freshRunState(isTutorial = false) {
+    return {
+      isTutorial,
+      distPx: 0,
+      distM: 0,
+      score: 0,
+      time: 0,
+      speed: 330,
+      stage: 1,
+      mult: 1,
+      nmStreak: 0,
+      nmTotal: 0,
+      lastNmTime: 0,
+      rail: 'bot', // target rail: 'top' | 'bot'
+      y: RAIL_BOT - STONE_SIZE / 2,
+      startY: RAIL_BOT - STONE_SIZE / 2,
+      targetY: RAIL_BOT - STONE_SIZE / 2,
+      snapT: 1,
+      trail: [],
+      hazards: [],
+      pulses: [],
+      floaters: [],
+      sameRailCount: 0,
+      lastRail: 'bot',
+      nextSpawnX: 0,
+      hitstopT: 0,
+      shakeT: 0,
+      crashX: 0,
+      crashY: 0,
+      showCue: !settings.seenOnboarding && !isTutorial,
+      countdownT: 0,
+      lastTickInt: 4
+    };
+  }
+
+  function playerX() { return Math.max(92, Math.min(180, logW * 0.22)); }
+
+  function spawnInitialRun() {
+    run = freshRunState(false);
+    const startX = Math.max(logW, 640);
+    // Protected first 3 seconds: 1 easy bottom pin, 1 easy top pin
+    run.hazards.push({ type: 'pin', rail: 'bot', x: startX + 40, w: 26, h: 48, nmDone: false, pulse: false });
+    run.hazards.push({ type: 'pin', rail: 'top', x: startX + 420, w: 26, h: 48, nmDone: false, pulse: false });
+    run.lastRail = 'top';
+    run.sameRailCount = 1;
+    run.nextSpawnX = startX + 720;
+  }
+
+  function spawnNextChunk() {
+    const info = getStageInfo(run.distM);
+    const minGap = Math.max(115, info.speed * SNAP_DUR * info.gapF);
+    const lastHaz = run.hazards[run.hazards.length - 1];
+    const baseRight = lastHaz ? lastHaz.x + lastHaz.w : logW + 100;
+    let x = Math.max(run.nextSpawnX, baseRight + minGap * (0.95 + Math.random() * 0.35));
+
+    const pickRail = () => {
+      if (run.sameRailCount >= 3) return run.lastRail === 'top' ? 'bot' : 'top';
+      return Math.random() < 0.5 ? 'top' : 'bot';
+    };
+    const recordRail = (r) => {
+      if (r === run.lastRail) run.sameRailCount += 1;
+      else { run.lastRail = r; run.sameRailCount = 1; }
+    };
+
+    const st = info.stage;
+    const roll = Math.random();
+
+    if (st >= 6 && roll < 0.17) {
+      const r = pickRail();
+      run.hazards.push({ type: 'pulse', rail: r, x, w: 46, h: 28, hTarget: 58, triggered: false, nmDone: false, pulse: true });
+      recordRail(r);
+      run.nextSpawnX = x + 46 + minGap;
+    } else if (st >= 4 && roll < 0.38) {
+      const r1 = pickRail();
+      const r2 = r1 === 'top' ? 'bot' : 'top';
+      run.hazards.push({ type: 'bar', rail: r1, x, w: 78, h: 44, nmDone: false });
+      run.hazards.push({ type: 'bar', rail: r2, x: x + 78 + Math.max(minGap * 0.9, 108), w: 78, h: 44, nmDone: false });
+      recordRail(r2);
+      run.nextSpawnX = x + 156 + minGap * 1.9;
+    } else if (st >= 3 && roll < 0.62) {
+      const r1 = pickRail();
+      const r2 = r1 === 'top' ? 'bot' : 'top';
+      run.hazards.push({ type: 'pin', rail: r1, x, w: 26, h: 48, nmDone: false });
+      run.hazards.push({ type: 'pin', rail: r2, x: x + 26 + minGap * 0.98, w: 26, h: 48, nmDone: false });
+      recordRail(r2);
+      run.nextSpawnX = x + 52 + minGap * 2.05;
+    } else if (st >= 2 && roll < 0.80) {
+      const r = pickRail();
+      const w = 92 + Math.floor(Math.random() * 38);
+      run.hazards.push({ type: 'bar', rail: r, x, w, h: 44, nmDone: false });
+      recordRail(r);
+      run.nextSpawnX = x + w + minGap;
+    } else {
+      const r = pickRail();
+      run.hazards.push({ type: 'pin', rail: r, x, w: 26, h: 48, nmDone: false });
+      recordRail(r);
+      run.nextSpawnX = x + 26 + minGap * (0.95 + Math.random() * 0.25);
+    }
+  }
+
+  /* === TUTORIAL CONTROLLER (3 Live Beats — Zero Death) === */
+  function startTutorial() {
+    settings.seenOnboarding = true;
+    Storage.write(KEYS.SETTINGS, settings);
+    run = freshRunState(true);
+    tut = { step: 0, passed: false, slowMo: false };
+    setupTutBeat(0);
+    mode = 'tutorial';
+    showGameScreen(true);
+    document.getElementById('tutPill').classList.remove('hidden');
+    document.getElementById('btnExitTut').classList.remove('hidden');
+    document.getElementById('footerHint').textContent = 'Practice safely — no game over in tutorial';
+    startLoop();
+  }
+
+  function setupTutBeat(step) {
+    tut.step = step;
+    tut.passed = false;
+    run.hazards = [];
+    run.pulses = [];
+    run.floaters = [];
+    run.rail = 'bot';
+    run.y = run.targetY = run.startY = RAIL_BOT - STONE_SIZE / 2;
+    run.snapT = 1;
+    const pill = document.getElementById('tutPill');
+    if (step === 0) {
+      pill.textContent = '1 / 3 · Tap or press Space to flip over the Pin';
+      run.hazards.push({ type: 'pin', rail: 'bot', x: Math.max(logW, 560) * 0.92, w: 26, h: 48, nmDone: false, cue: true });
+    } else if (step === 1) {
+      pill.textContent = '2 / 3 · Flip up and stay clear of the Draft Bar';
+      run.hazards.push({ type: 'bar', rail: 'bot', x: Math.max(logW, 560) * 0.92, w: 120, h: 44, nmDone: false, cue: true });
+    } else {
+      pill.textContent = '3 / 3 · Flip late inside the orange zone for a Near-Miss!';
+      run.hazards.push({ type: 'pin', rail: 'bot', x: Math.max(logW, 560) * 0.95, w: 26, h: 48, nmDone: false, nmGuide: true });
+    }
+  }
+
+  /* === FLIP ACTION === */
+  function doFlip() {
+    if (mode !== 'play' && mode !== 'tutorial') return;
+    AudioEngine.unlock();
+    const prevRail = run.rail;
+    const px = playerX();
+
+    // Check Near-Miss before switching away from prevRail
+    const stoneRight = px + STONE_SIZE / 2;
+    for (const h of run.hazards) {
+      if (h.nmDone || h.rail !== prevRail) continue;
+      const distAhead = h.x - stoneRight;
+      if (distAhead >= -4 && distAhead <= NEAR_MISS_WIN) {
+        h.nmDone = true;
+        run.nmStreak += 1;
+        run.nmTotal += 1;
+        run.lastNmTime = run.time;
+        const newMult = run.nmStreak >= 7 ? 4 : run.nmStreak >= 4 ? 3 : run.nmStreak >= 2 ? 2 : 1;
+        run.mult = newMult;
+        const bonus = 50 * newMult;
+        run.score += bonus;
+        AudioEngine.nearMiss(newMult);
+        run.pulses.push({ x: px, y: run.y, r: 14, maxR: 46, a: 1 });
+        run.floaters.push({ x: px + 18, y: run.y - 18, text: `Near +${bonus}`, t: 0 });
+        if (mode === 'tutorial' && tut.step === 2) tut.passed = true;
+      }
+    }
+
+    run.rail = prevRail === 'bot' ? 'top' : 'bot';
+    run.startY = run.y;
+    run.targetY = run.rail === 'top' ? RAIL_TOP + STONE_SIZE / 2 : RAIL_BOT - STONE_SIZE / 2;
+    run.snapT = 0;
+    AudioEngine.flip(run.rail === 'top');
+    if (run.showCue && run.distM > 10) {
+      run.showCue = false;
+      settings.seenOnboarding = true;
+      Storage.write(KEYS.SETTINGS, settings);
+    }
+  }
+
+  /* === MAIN UPDATE LOOP === */
+  function startLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(tick);
+  }
+  function stopLoop() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  }
+
+  function tick(ts) {
+    const rawDt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    const dt = Math.min(0.05, Math.max(0, rawDt));
+
+    if (mode === 'play' || mode === 'tutorial') {
+      update(dt);
+    } else if (mode === 'hitstop') {
+      run.hitstopT -= dt;
+      run.shakeT = Math.max(0, run.shakeT - dt);
+      if (run.hitstopT <= 0) openGameOver();
+    } else if (mode === 'countdown') {
+      run.countdownT -= dt;
+      const cur = Math.ceil(run.countdownT / 0.4);
+      if (cur < run.lastTickInt && cur > 0) {
+        run.lastTickInt = cur;
+        document.getElementById('resumeCount').textContent = cur;
+        AudioEngine.tick();
+      }
+      if (run.countdownT <= 0) {
+        document.getElementById('resumeCount').classList.add('hidden');
+        mode = 'play';
+      }
+    }
+
+    render();
+    if (mode !== 'home' && mode !== 'gameover') rafId = requestAnimationFrame(tick);
+  }
+
+  function update(dt) {
+    let effDt = dt;
+    const px = playerX();
+
+    // Gentle tutorial slow-mo if player hesitates right before hazard
+    if (mode === 'tutorial' && run.hazards.length > 0) {
+      const h = run.hazards[0];
+      const gap = h.x - (px + STONE_SIZE / 2);
+      if (run.rail === h.rail && gap > 0 && gap < 90 && !tut.passed) {
+        effDt = dt * 0.25;
+      }
+    }
+
+    // Distance & Speed
+    if (mode === 'play') {
+      const info = getStageInfo(run.distM);
+      run.speed = info.speed;
+      if (info.stage > run.stage) {
+        run.stage = info.stage;
+        const bonus = 100 * run.stage;
+        run.score += bonus;
+        AudioEngine.stageUp();
+        run.floaters.push({ x: logW * 0.5, y: LOG_H * 0.45, text: `Stage ${run.stage} · +${bonus}`, t: 0, center: true });
+      }
+      // Multiplier decay after 14s without near-miss
+      if (run.mult > 1 && run.time - run.lastNmTime > 14) {
+        run.mult -= 1;
+        run.nmStreak = run.mult === 1 ? 0 : run.mult === 2 ? 2 : 4;
+        run.lastNmTime = run.time;
+      }
+      run.time += effDt;
+      run.distPx += run.speed * effDt;
+      run.distM = run.distPx / 40;
+      run.score += 10 * effDt * (run.speed / 330) * run.mult;
+    } else {
+      run.speed = 230;
+      run.time += effDt;
+      run.distPx += run.speed * effDt;
+    }
+
+    // Snap interpolation (95ms cubic ease-out)
+    if (run.snapT < 1) {
+      run.snapT = Math.min(1, run.snapT + dt / SNAP_DUR);
+      const e = 1 - Math.pow(1 - run.snapT, 3);
+      run.y = run.startY + (run.targetY - run.startY) * e;
+    } else {
+      run.y = run.targetY;
+    }
+
+    // Snake body segments (scroll backward at run.speed so flips curve organically)
+    for (const pt of run.trail) pt.x -= run.speed * effDt;
+    run.trail.push({ x: px, y: run.y });
+    while (run.trail.length > 26 || (run.trail.length > 2 && run.trail[0].x < px - 92)) {
+      run.trail.shift();
+    }
+
+    // Move hazards
+    for (const h of run.hazards) {
+      h.x -= run.speed * effDt;
+      if (h.pulse && !h.triggered && h.x < logW * 0.72) {
+        h.triggered = true;
+      }
+      if (h.pulse && h.triggered && h.h < h.hTarget) {
+        h.h = Math.min(h.hTarget, h.h + (h.hTarget - 28) * (effDt / 0.6));
+      }
+    }
+
+    // Pulses & floaters
+    for (const p of run.pulses) { p.r += 110 * dt; p.a -= 2.4 * dt; }
+    run.pulses = run.pulses.filter(p => p.a > 0);
+    for (const f of run.floaters) { f.t += dt; f.y -= 28 * dt; }
+    run.floaters = run.floaters.filter(f => f.t < 0.9);
+
+    // Collision check (forgiving inset hitboxes)
+    const pHalf = STONE_HIT / 2;
+    const pL = px - pHalf, pR = px + pHalf, pT = run.y - pHalf, pB = run.y + pHalf;
+    for (const h of run.hazards) {
+      const ix = h.w * 0.18, iy = h.h * 0.18;
+      const hL = h.x + ix, hR = h.x + h.w - ix;
+      const hT = h.rail === 'top' ? RAIL_TOP + iy : RAIL_BOT - h.h + iy;
+      const hB = h.rail === 'top' ? RAIL_TOP + h.h - iy : RAIL_BOT - iy;
+      if (pR > hL && pL < hR && pB > hT && pT < hB) {
+        if (mode === 'tutorial') {
+          // Safe bounce in tutorial: reset beat gently
+          AudioEngine.flip(true);
+          setupTutBeat(tut.step);
+          return;
+        }
+        triggerCrash(px, run.y);
+        return;
+      }
+    }
+
+    // Cleanup & Spawn
+    run.hazards = run.hazards.filter(h => h.x + h.w > -60);
+    if (mode === 'play') {
+      const last = run.hazards[run.hazards.length - 1];
+      if (!last || last.x < logW + 180) spawnNextChunk();
+    } else if (mode === 'tutorial' && run.hazards.length === 0) {
+      if (tut.step < 2) {
+        setupTutBeat(tut.step + 1);
+      } else if (tut.passed) {
+        document.getElementById('tutPill').textContent = 'Ready! Starting a run…';
+        setTimeout(() => { if (mode === 'tutorial') startPlay(); }, 650);
+        tut.step = 3;
+      } else {
+        setupTutBeat(2);
+      }
+    }
+
+    // Update HUD
+    document.getElementById('hudScore').textContent = Math.floor(run.score).toLocaleString();
+    document.getElementById('hudDist').textContent = `${Math.floor(run.distM)}m`;
+    document.getElementById('hudStage').textContent = run.stage;
+    const mb = document.getElementById('hudMult');
+    mb.textContent = `×${run.mult}`;
+    mb.classList.toggle('active', run.mult > 1);
+  }
+
+  function triggerCrash(x, y) {
+    mode = 'hitstop';
+    run.hitstopT = HITSTOP_DUR;
+    run.shakeT = settings.reducedMotion ? 0 : 0.18;
+    run.crashX = x;
+    run.crashY = y;
+    run.pulses.push({ x, y, r: 10, maxR: 72, a: 1 });
+    AudioEngine.impact();
+  }
+
+  function openGameOver() {
+    mode = 'gameover';
+    const prevBest = records.bestScore;
+    const finalScore = Math.floor(run.score);
+    const finalDist = Math.floor(run.distM);
+    const isNew = finalScore > prevBest;
+    records.bestScore = Math.max(records.bestScore, finalScore);
+    const newlyUnlocked = COSTUMES.filter(c => c.unlock > prevBest && c.unlock <= records.bestScore);
+    const banner = document.getElementById('goUnlockBanner');
+    if (newlyUnlocked.length > 0) {
+      const topC = newlyUnlocked[newlyUnlocked.length - 1];
+      lastUnlockedId = topC.id;
+      document.getElementById('goUnlockTitle').textContent = topC.name;
+      document.getElementById('goUnlockSub').textContent = newlyUnlocked.length > 1 ? `+${newlyUnlocked.length - 1} more unlocked!` : `Unlocked at ${topC.unlock.toLocaleString()} pts`;
+      document.getElementById('btnEquipUnlocked').textContent = 'Equip';
+      document.getElementById('btnEquipUnlocked').disabled = false;
+      banner.classList.remove('hidden');
+    } else {
+      lastUnlockedId = null;
+      banner.classList.add('hidden');
+    }
+    const nextLocked = COSTUMES.find(c => c.unlock > records.bestScore);
+    const goNext = document.getElementById('goNextUnlock');
+    if (nextLocked && newlyUnlocked.length === 0) {
+      const rem = nextLocked.unlock - records.bestScore;
+      const pct = Math.min(100, Math.round((records.bestScore / nextLocked.unlock) * 100));
+      document.getElementById('goNextName').textContent = `Next: ${nextLocked.name}`;
+      document.getElementById('goNextLeft').textContent = `${rem.toLocaleString()} pts away`;
+      document.getElementById('goNextBar').style.width = `${pct}%`;
+      goNext.classList.remove('hidden');
+    } else {
+      goNext.classList.add('hidden');
+    }
+    records.bestDistance = Math.max(records.bestDistance, finalDist);
+    records.highestStage = Math.max(records.highestStage, run.stage);
+    records.bestNearMissStreak = Math.max(records.bestNearMissStreak, run.nmStreak);
+    records.totalRuns += 1;
+    records.totalNearMisses += run.nmTotal;
+    records.longestTimeSeconds = Math.max(records.longestTimeSeconds, Math.floor(run.time));
+    records.recentRuns.unshift({ date: new Date().toLocaleDateString(), score: finalScore, dist: finalDist, stage: run.stage, nm: run.nmTotal });
+    records.recentRuns = records.recentRuns.slice(0, 10);
+    Storage.write(KEYS.RECORDS, records);
+
+    document.getElementById('goNewRecord').classList.toggle('hidden', !isNew);
+    document.getElementById('goStatsGrid').innerHTML = [
+      ['Score', finalScore.toLocaleString()],
+      ['Personal Best', records.bestScore.toLocaleString()],
+      ['Distance', `${finalDist}m`],
+      ['Stage', run.stage],
+      ['Time Survived', fmtTime(run.time)],
+      ['Near-Misses', run.nmTotal]
+    ].map(([l, v]) => `<div class="stat-box"><span class="lbl">${l}</span><span class="val">${v}</span></div>`).join('');
+    document.getElementById('modalGameOver').classList.remove('hidden');
+  }
+
+  /* === RENDER === */
+  function render() {
+    const pal = palette();
+    ctx.save();
+    ctx.fillStyle = pal.surface;
+    ctx.fillRect(0, 0, logW, LOG_H);
+
+    // Subtle impact shake
+    if (run && run.shakeT > 0 && !settings.reducedMotion) {
+      const amt = (run.shakeT / 0.18) * 5;
+      ctx.translate((Math.random() - 0.5) * amt, (Math.random() - 0.5) * amt);
+    }
+
+    // Subtle scrolling ruler ticks along drafting sheet
+    const tickSpacing = 48;
+    const offset = run ? (run.distPx % tickSpacing) : 0;
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 1;
+    for (let x = -offset; x < logW + tickSpacing; x += tickSpacing) {
+      ctx.beginPath();
+      ctx.moveTo(x, RAIL_TOP - 8);
+      ctx.lineTo(x, RAIL_TOP);
+      ctx.moveTo(x, RAIL_BOT);
+      ctx.lineTo(x, RAIL_BOT + 8);
+      ctx.stroke();
+    }
+    // Very faint midline
+    ctx.save();
+    ctx.setLineDash([4, 8]);
+    ctx.beginPath();
+    ctx.moveTo(0, (RAIL_TOP + RAIL_BOT) / 2);
+    ctx.lineTo(logW, (RAIL_TOP + RAIL_BOT) / 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Two parallel ink rails
+    ctx.strokeStyle = pal.text;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, RAIL_TOP); ctx.lineTo(logW, RAIL_TOP);
+    ctx.moveTo(0, RAIL_BOT); ctx.lineTo(logW, RAIL_BOT);
+    ctx.stroke();
+
+    if (!run) { ctx.restore(); return; }
+    const px = playerX();
+
+    // First-run diegetic cue or tutorial near-miss zone
+    for (const h of run.hazards) {
+      if ((run.showCue && h === run.hazards[0]) || h.nmGuide) {
+        const zoneL = h.x - NEAR_MISS_WIN;
+        ctx.fillStyle = pal.accentSoft;
+        if (h.rail === 'bot') ctx.fillRect(zoneL, RAIL_BOT - 38, NEAR_MISS_WIN, 37);
+        else ctx.fillRect(zoneL, RAIL_TOP + 1, NEAR_MISS_WIN, 37);
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.strokeRect(zoneL, h.rail === 'bot' ? RAIL_BOT - 38 : RAIL_TOP + 1, NEAR_MISS_WIN, 37);
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Hazards
+    for (const h of run.hazards) {
+      if (h.type === 'pin') {
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath();
+        if (h.rail === 'bot') {
+          ctx.moveTo(h.x, RAIL_BOT);
+          ctx.lineTo(h.x + h.w / 2, RAIL_BOT - h.h);
+          ctx.lineTo(h.x + h.w, RAIL_BOT);
+        } else {
+          ctx.moveTo(h.x, RAIL_TOP);
+          ctx.lineTo(h.x + h.w / 2, RAIL_TOP + h.h);
+          ctx.lineTo(h.x + h.w, RAIL_TOP);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Draft bar / pulse bar
+        const y = h.rail === 'top' ? RAIL_TOP : RAIL_BOT - h.h;
+        if (h.pulse) {
+          // Outline showing full settle height
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          const oy = h.rail === 'top' ? RAIL_TOP : RAIL_BOT - h.hTarget;
+          ctx.strokeRect(h.x, oy, h.w, h.hTarget);
+          ctx.setLineDash([]);
+        }
+        ctx.fillStyle = h.pulse ? pal.accent : pal.text;
+        roundRect(ctx, h.x, y, h.w, h.h, 5);
+        ctx.fill();
+        ctx.strokeStyle = pal.borderStrong;
+        ctx.lineWidth = 1;
+        roundRect(ctx, h.x + 4, y + 4, h.w - 8, h.h - 8, 3);
+        ctx.stroke();
+      }
+    }
+
+    // Minimalist inked snake with active costume (hitbox remains strictly on the head)
+    const cos = getActiveCostume(pal);
+    const drawTail = !settings.reducedMotion && run.trail.length > 1;
+    const snakePts = drawTail ? run.trail : [{ x: px - 42, y: run.y }, { x: px, y: run.y }];
+    let headAngle = 0;
+    if (run.snapT < 1 && !settings.reducedMotion) {
+      const dir = run.targetY < run.startY ? -1 : 1;
+      headAngle = dir * Math.pow(1 - run.snapT, 2) * 0.55;
+    }
+    const eyeY = run.rail === 'bot' ? -5.2 : 5.2;
+    paintSnake(ctx, snakePts, px, run.y, headAngle, eyeY, cos, pal, run.time, mode === 'hitstop', !!settings.reducedMotion);
+
+    // Pulses & floaters
+    for (const p of run.pulses) { p.r += 110 * dt; p.a -= 2.4 * dt; }
+    run.pulses = run.pulses.filter(p => p.a > 0);
+    for (const f of run.floaters) { f.t += dt; f.y -= 28 * dt; }
+    run.floaters = run.floaters.filter(f => f.t < 0.9);
+
+    // Collision check (forgiving inset hitboxes)
+    const pHalf = STONE_HIT / 2;
+    const pL = px - pHalf, pR = px + pHalf, pT = run.y - pHalf, pB = run.y + pHalf;
+    for (const h of run.hazards) {
+      const ix = h.w * 0.18, iy = h.h * 0.18;
+      const hL = h.x + ix, hR = h.x + h.w - ix;
+      const hT = h.rail === 'top' ? RAIL_TOP + iy : RAIL_BOT - h.h + iy;
+      const hB = h.rail === 'top' ? RAIL_TOP + h.h - iy : RAIL_BOT - iy;
+      if (pR > hL && pL < hR && pB > hT && pT < hB) {
+        if (mode === 'tutorial') {
+          // Safe bounce in tutorial: reset beat gently
+          AudioEngine.flip(true);
+          setupTutBeat(tut.step);
+          return;
+        }
+        triggerCrash(px, run.y);
+        return;
+      }
+    }
+
+    // Cleanup & Spawn
+    run.hazards = run.hazards.filter(h => h.x + h.w > -60);
+    if (mode === 'play') {
+      const last = run.hazards[run.hazards.length - 1];
+      if (!last || last.x < logW + 180) spawnNextChunk();
+    } else if (mode === 'tutorial' && run.hazards.length === 0) {
+      if (tut.step < 2) {
+        setupTutBeat(tut.step + 1);
+      } else if (tut.passed) {
+        document.getElementById('tutPill').textContent = 'Ready! Starting a run…';
+        setTimeout(() => { if (mode === 'tutorial') startPlay(); }, 650);
+        tut.step = 3;
+      } else {
+        setupTutBeat(2);
+      }
+    }
+
+    // Update HUD
+    document.getElementById('hudScore').textContent = Math.floor(run.score).toLocaleString();
+    document.getElementById('hudDist').textContent = `${Math.floor(run.distM)}m`;
+    document.getElementById('hudStage').textContent = run.stage;
+    const mb = document.getElementById('hudMult');
+    mb.textContent = `×${run.mult}`;
+    mb.classList.toggle('active', run.mult > 1);
+  }
+
+  function triggerCrash(x, y) {
+    mode = 'hitstop';
+    run.hitstopT = HITSTOP_DUR;
+    run.shakeT = settings.reducedMotion ? 0 : 0.18;
+    run.crashX = x;
+    run.crashY = y;
+    run.pulses.push({ x, y, r: 10, maxR: 72, a: 1 });
+    AudioEngine.impact();
+  }
+
+  function openGameOver() {
+    mode = 'gameover';
+    const prevBest = records.bestScore;
+    const finalScore = Math.floor(run.score);
+    const finalDist = Math.floor(run.distM);
+    const isNew = finalScore > prevBest;
+    records.bestScore = Math.max(records.bestScore, finalScore);
+    const newlyUnlocked = COSTUMES.filter(c => c.unlock > prevBest && c.unlock <= records.bestScore);
+    const banner = document.getElementById('goUnlockBanner');
+    if (newlyUnlocked.length > 0) {
+      const topC = newlyUnlocked[newlyUnlocked.length - 1];
+      lastUnlockedId = topC.id;
+      document.getElementById('goUnlockTitle').textContent = topC.name;
+      document.getElementById('goUnlockSub').textContent = newlyUnlocked.length > 1 ? `+${newlyUnlocked.length - 1} more unlocked!` : `Unlocked at ${topC.unlock.toLocaleString()} pts`;
+      document.getElementById('btnEquipUnlocked').textContent = 'Equip';
+      document.getElementById('btnEquipUnlocked').disabled = false;
+      banner.classList.remove('hidden');
+    } else {
+      lastUnlockedId = null;
+      banner.classList.add('hidden');
+    }
+    const nextLocked = COSTUMES.find(c => c.unlock > records.bestScore);
+    const goNext = document.getElementById('goNextUnlock');
+    if (nextLocked && newlyUnlocked.length === 0) {
+      const rem = nextLocked.unlock - records.bestScore;
+      const pct = Math.min(100, Math.round((records.bestScore / nextLocked.unlock) * 100));
+      document.getElementById('goNextName').textContent = `Next: ${nextLocked.name}`;
+      document.getElementById('goNextLeft').textContent = `${rem.toLocaleString()} pts away`;
+      document.getElementById('goNextBar').style.width = `${pct}%`;
+      goNext.classList.remove('hidden');
+    } else {
+      goNext.classList.add('hidden');
+    }
+    records.bestDistance = Math.max(records.bestDistance, finalDist);
+    records.highestStage = Math.max(records.highestStage, run.stage);
+    records.bestNearMissStreak = Math.max(records.bestNearMissStreak, run.nmStreak);
+    records.totalRuns += 1;
+    records.totalNearMisses += run.nmTotal;
+    records.longestTimeSeconds = Math.max(records.longestTimeSeconds, Math.floor(run.time));
+    records.recentRuns.unshift({ date: new Date().toLocaleDateString(), score: finalScore, dist: finalDist, stage: run.stage, nm: run.nmTotal });
+    records.recentRuns = records.recentRuns.slice(0, 10);
+    Storage.write(KEYS.RECORDS, records);
+
+    document.getElementById('goNewRecord').classList.toggle('hidden', !isNew);
+    document.getElementById('goStatsGrid').innerHTML = [
+      ['Score', finalScore.toLocaleString()],
+      ['Personal Best', records.bestScore.toLocaleString()],
+      ['Distance', `${finalDist}m`],
+      ['Stage', run.stage],
+      ['Time Survived', fmtTime(run.time)],
+      ['Near-Misses', run.nmTotal]
+    ].map(([l, v]) => `<div class="stat-box"><span class="lbl">${l}</span><span class="val">${v}</span></div>`).join('');
+    document.getElementById('modalGameOver').classList.remove('hidden');
+  }
+
+  /* === RENDER === */
+  function render() {
+    const pal = palette();
+    ctx.save();
+    ctx.fillStyle = pal.surface;
+    ctx.fillRect(0, 0, logW, LOG_H);
+
+    // Subtle impact shake
+    if (run && run.shakeT > 0 && !settings.reducedMotion) {
+      const amt = (run.shakeT / 0.18) * 5;
+      ctx.translate((Math.random() - 0.5) * amt, (Math.random() - 0.5) * amt);
+    }
+
+    // Subtle scrolling ruler ticks along drafting sheet
+    const tickSpacing = 48;
+    const offset = run ? (run.distPx % tickSpacing) : 0;
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 1;
+    for (let x = -offset; x < logW + tickSpacing; x += tickSpacing) {
+      ctx.beginPath();
+      ctx.moveTo(x, RAIL_TOP - 8);
+      ctx.lineTo(x, RAIL_TOP);
+      ctx.moveTo(x, RAIL_BOT);
+      ctx.lineTo(x, RAIL_BOT + 8);
+      ctx.stroke();
+    }
+    // Very faint midline
+    ctx.save();
+    ctx.setLineDash([4, 8]);
+    ctx.beginPath();
+    ctx.moveTo(0, (RAIL_TOP + RAIL_BOT) / 2);
+    ctx.lineTo(logW, (RAIL_TOP + RAIL_BOT) / 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Two parallel ink rails
+    ctx.strokeStyle = pal.text;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, RAIL_TOP); ctx.lineTo(logW, RAIL_TOP);
+    ctx.moveTo(0, RAIL_BOT); ctx.lineTo(logW, RAIL_BOT);
+    ctx.stroke();
+
+    if (!run) { ctx.restore(); return; }
+    const px = playerX();
+
+    // First-run diegetic cue or tutorial near-miss zone
+    for (const h of run.hazards) {
+      if ((run.showCue && h === run.hazards[0]) || h.nmGuide) {
+        const zoneL = h.x - NEAR_MISS_WIN;
+        ctx.fillStyle = pal.accentSoft;
+        if (h.rail === 'bot') ctx.fillRect(zoneL, RAIL_BOT - 38, NEAR_MISS_WIN, 37);
+        else ctx.fillRect(zoneL, RAIL_TOP + 1, NEAR_MISS_WIN, 37);
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.strokeRect(zoneL, h.rail === 'bot' ? RAIL_BOT - 38 : RAIL_TOP + 1, NEAR_MISS_WIN, 37);
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Hazards
+    for (const h of run.hazards) {
+      if (h.type === 'pin') {
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath();
+        if (h.rail === 'bot') {
+          ctx.moveTo(h.x, RAIL_BOT);
+          ctx.lineTo(h.x + h.w / 2, RAIL_BOT - h.h);
+          ctx.lineTo(h.x + h.w, RAIL_BOT);
+        } else {
+          ctx.moveTo(h.x, RAIL_TOP);
+          ctx.lineTo(h.x + h.w / 2, RAIL_TOP + h.h);
+          ctx.lineTo(h.x + h.w, RAIL_TOP);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Draft bar / pulse bar
+        const y = h.rail === 'top' ? RAIL_TOP : RAIL_BOT - h.h;
+        if (h.pulse) {
+          // Outline showing full settle height
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          const oy = h.rail === 'top' ? RAIL_TOP : RAIL_BOT - h.hTarget;
+          ctx.strokeRect(h.x, oy, h.w, h.hTarget);
+          ctx.setLineDash([]);
+        }
+        ctx.fillStyle = h.pulse ? pal.accent : pal.text;
+        roundRect(ctx, h.x, y, h.w, h.h, 5);
+        ctx.fill();
+        ctx.strokeStyle = pal.borderStrong;
+        ctx.lineWidth = 1;
+        roundRect(ctx, h.x + 4, y + 4, h.w - 8, h.h - 8, 3);
+        ctx.stroke();
+      }
+    }
+
+    // Minimalist inked snake with active costume (hitbox remains strictly on the head)
+    const cos = getActiveCostume(pal);
+    const cc = resolveCostumeColors(cos, pal);
+    const bodyColor = mode === 'hitstop' ? pal.accent : cc.body;
+    const drawTail = !settings.reducedMotion && run.trail.length > 1;
+
+    if (cos.halo && mode !== 'hitstop') {
+      ctx.save();
+      ctx.strokeStyle = cc.spine;
+      ctx.globalAlpha = 0.25;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, run.y, 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (drawTail) {
+      const len = run.trail.length;
+      if (cc.outline && mode !== 'hitstop') {
+        for (let i = 1; i < len; i++) {
+          const a = run.trail[i - 1], b = run.trail[i];
+          const t = i / (len - 1);
+          ctx.strokeStyle = cc.outline;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 6.5 + t * 14.5;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+      }
+      for (let i = 1; i < len; i++) {
+        const a = run.trail[i - 1], b = run.trail[i];
+        const t = i / (len - 1);
+        ctx.strokeStyle = bodyColor;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 4 + t * 14;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      if (cos.lineSpine && mode !== 'hitstop') {
+        ctx.strokeStyle = cc.spine;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = Math.max(1, Math.floor(len * 0.22)); i < len; i++) {
+          const pt = run.trail[i];
+          if (i === Math.max(1, Math.floor(len * 0.22))) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = mode === 'hitstop' ? pal.surface : cc.spine;
+        for (let i = Math.max(2, Math.floor(len * 0.28)); i < len - 1; i += 4) {
+          const pt = run.trail[i];
+          const t = i / (len - 1);
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 1.5 + t * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+          if (cos.doubleRing && mode !== 'hitstop') {
+            ctx.strokeStyle = cc.body;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+      }
+    } else {
+      if (cc.outline && mode !== 'hitstop') {
+        ctx.strokeStyle = cc.outline; ctx.lineCap = 'round'; ctx.lineWidth = 13;
+        ctx.beginPath(); ctx.moveTo(px - 38, run.y); ctx.lineTo(px, run.y); ctx.stroke();
+      }
+      ctx.strokeStyle = bodyColor; ctx.lineCap = 'round'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(px - 38, run.y); ctx.lineTo(px, run.y); ctx.stroke();
+    }
+
+    let headAngle = 0;
+    if (run.snapT < 1 && !settings.reducedMotion) {
+      const dir = run.targetY < run.startY ? -1 : 1;
+      headAngle = dir * Math.pow(1 - run.snapT, 2) * 0.55;
+    }
+
+    ctx.save();
+    ctx.translate(px, run.y);
+    ctx.rotate(headAngle);
+
+    if (!settings.reducedMotion && ((run.snapT < 0.75) || Math.sin(run.time * 7) > 0.88)) {
+      ctx.strokeStyle = cc.tongue;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(13, 0); ctx.lineTo(21, 0);
+      ctx.moveTo(21, 0); ctx.lineTo(25, -3.5);
+      ctx.moveTo(21, 0); ctx.lineTo(25, 3.5);
+      ctx.stroke();
+    }
+
+    if (cos.crest && mode !== 'hitstop') {
+      ctx.fillStyle = cc.spine;
+      ctx.beginPath();
+      ctx.moveTo(-12, -8); ctx.lineTo(-19, -14); ctx.lineTo(-6, -10);
+      ctx.moveTo(-12, 8); ctx.lineTo(-19, 14); ctx.lineTo(-6, 10);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = bodyColor;
+    roundRect(ctx, -14, -11, 30, 22, 10);
+    ctx.fill();
+    if (cc.outline && mode !== 'hitstop') {
+      ctx.strokeStyle = cc.outline;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = mode === 'hitstop' ? pal.surface : cc.brow;
+    roundRect(ctx, -6, -3.5, 9, 7, 3);
+    ctx.fill();
+
+    const eyeY = run.rail === 'bot' ? -5.2 : 5.2;
+    ctx.fillStyle = pal.surface;
+    ctx.beginPath(); ctx.arc(8, eyeY, 2.7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#191815';
+    ctx.beginPath(); ctx.arc(9, eyeY, 1.2, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+
+    // Pulses
+    for (const p of run.pulses) {
+      ctx.save();
+      ctx.strokeStyle = pal.accent;
+      ctx.globalAlpha = Math.max(0, p.a);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Floating score pops
+    for (const f of run.floaters) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - f.t / 0.9);
+      ctx.fillStyle = pal.accent;
+      ctx.font = `600 13px Inter, system-ui, sans-serif`;
+      ctx.textAlign = f.center ? 'center' : 'left';
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    }
+
+    // First-run flip arrow hint directly near stone
+    if (run.showCue && run.hazards.length > 0 && run.hazards[0].x - px < 220 && run.hazards[0].x > px) {
+      ctx.save();
+      ctx.fillStyle = pal.accent;
+      ctx.font = '600 12px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TAP / SPACE ↑', px, RAIL_TOP + 30);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  /* === SCREEN SWITCHING & UI === */
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', settings.theme);
+    document.documentElement.classList.toggle('reduced-motion', !!settings.reducedMotion);
+    const themeIcon = settings.theme === 'dark' ? ICONS.sun : ICONS.moon;
+    const muteIcon = settings.muted ? ICONS.mute : ICONS.vol;
+    document.getElementById('homeThemeBtn').innerHTML = themeIcon;
+    document.getElementById('btnGameTheme').innerHTML = themeIcon;
+    document.getElementById('btnGameMute').innerHTML = muteIcon;
+    document.getElementById('btnModalMute').innerHTML = muteIcon;
+    document.getElementById('btnPause').innerHTML = ICONS.pause;
+    document.getElementById('togTheme').classList.toggle('on', settings.theme === 'dark');
+    document.getElementById('togMotion').classList.toggle('on', !!settings.reducedMotion);
+    document.getElementById('rngVolume').value = Math.round(settings.sfxVolume * 100);
+  }
+
+  function showHome() {
+    stopLoop();
+    mode = 'home';
+    document.getElementById('screenHome').classList.remove('hidden');
+    document.getElementById('screenGame').classList.add('hidden');
+    document.getElementById('homeCorner').classList.remove('hidden');
+    document.getElementById('modalPause').classList.add('hidden');
+    document.getElementById('modalGameOver').classList.add('hidden');
+    const pill = document.getElementById('homeBestPill');
+    if (records.bestScore > 0) {
+      pill.classList.remove('hidden');
+      document.getElementById('homeBestVal').textContent = records.bestScore.toLocaleString();
+    } else pill.classList.add('hidden');
+  }
+
+  function showGameScreen(isTut = false) {
+    document.getElementById('screenHome').classList.add('hidden');
+    document.getElementById('screenGame').classList.remove('hidden');
+    document.getElementById('homeCorner').classList.add('hidden');
+    document.getElementById('modalGameOver').classList.add('hidden');
+    document.getElementById('modalPause').classList.add('hidden');
+    document.getElementById('resumeCount').classList.add('hidden');
+    document.getElementById('tutPill').classList.toggle('hidden', !isTut);
+    document.getElementById('btnExitTut').classList.toggle('hidden', !isTut);
+    resizeCanvas();
+  }
+
+  function startPlay() {
+    AudioEngine.unlock();
+    spawnInitialRun();
+    mode = 'play';
+    document.getElementById('footerHint').textContent = 'Tap anywhere or press Space to flip';
+    showGameScreen(false);
+    startLoop();
+  }
+
+  function pauseGame() {
+    if (mode !== 'play' && mode !== 'tutorial') return;
+    resumeReturn = mode;
+    mode = 'paused';
+    document.getElementById('pauseRestartConfirm').classList.add('hidden');
+    document.getElementById('modalPause').classList.remove('hidden');
+  }
+
+  function resumeGame() {
+    document.getElementById('modalPause').classList.add('hidden');
+    if (resumeReturn === 'tutorial') { mode = 'tutorial'; startLoop(); return; }
+    mode = 'countdown';
+    run.countdownT = 1.2;
+    run.lastTickInt = 4;
+    document.getElementById('resumeCount').classList.remove('hidden');
+    document.getElementById('resumeCount').textContent = '3';
+    AudioEngine.tick();
+    startLoop();
+  }
+
+  function drawCostumeSwatch(cv, cos) {
+    const c = cv.getContext('2d');
+    const pal = palette();
+    const cc = resolveCostumeColors(cos, pal);
+    const w = cv.width, h = cv.height;
+    c.clearRect(0, 0, w, h);
+    // body
+    if (cc.outline) {
+      c.strokeStyle = cc.outline; c.lineCap = 'round'; c.lineWidth = 10;
+      c.beginPath(); c.moveTo(12, h / 2); c.lineTo(44, h / 2); c.stroke();
+    }
+    c.strokeStyle = cc.body; c.lineCap = 'round'; c.lineWidth = 7.5;
+    c.beginPath(); c.moveTo(12, h / 2); c.lineTo(44, h / 2); c.stroke();
+    if (cos.style === 'starry') {
+      c.fillStyle = '#FFFFFF';
+      for (const [sx, sy] of [[18, h/2-2],[25, h/2+2],[32, h/2-2],[39, h/2+1]]) {
+        c.beginPath(); c.arc(sx, sy, 1.1, 0, Math.PI * 2); c.fill();
+      }
+      c.fillStyle = cc.spine;
+      c.beginPath(); c.arc(21, h/2+1.5, 1.3, 0, Math.PI * 2); c.arc(35, h/2+1.5, 1.2, 0, Math.PI * 2); c.fill();
+    } else if (cos.style === 'line' || cos.style === 'foil') {
+      c.strokeStyle = cc.spine; c.lineWidth = 1.4;
+      if (cos.style === 'foil') c.setLineDash([3, 2]);
+      c.beginPath(); c.moveTo(16, h / 2); c.lineTo(42, h / 2); c.stroke();
+      c.setLineDash([]);
+    } else if (cos.style === 'stitch') {
+      c.strokeStyle = cc.spine; c.lineWidth = 1.2;
+      for (const sx of [19, 27, 35]) { c.beginPath(); c.moveTo(sx-2, h/2-2.5); c.lineTo(sx+2, h/2+2.5); c.stroke(); }
+    } else if (cos.style === 'leaf') {
+      c.strokeStyle = cc.spine; c.lineWidth = 1.2;
+      for (const sx of [20, 29, 37]) { c.beginPath(); c.moveTo(sx-3, h/2-2.5); c.lineTo(sx+1, h/2); c.lineTo(sx-3, h/2+2.5); c.stroke(); }
+    } else {
+      c.fillStyle = cc.spine;
+      for (const sx of [20, 29, 38]) { c.beginPath(); c.arc(sx, h / 2, 1.5, 0, Math.PI * 2); c.fill(); }
+    }
+    if (cos.fins) {
+      c.fillStyle = cc.spine;
+      c.beginPath();
+      c.moveTo(41, h/2 - 5); c.lineTo(36, h/2 - 9); c.lineTo(45, h/2 - 6);
+      c.moveTo(41, h/2 + 5); c.lineTo(36, h/2 + 9); c.lineTo(45, h/2 + 6);
+      c.fill();
+    }
+    c.fillStyle = cc.body;
+    roundRect(c, 39, h / 2 - 7, 19, 14, 6); c.fill();
+    if (cc.outline) { c.strokeStyle = cc.outline; c.lineWidth = 1.2; c.stroke(); }
+    c.fillStyle = cc.brow;
+    roundRect(c, 43, h / 2 - 2, 5, 4, 2); c.fill();
+    c.fillStyle = pal.surface;
+    c.beginPath(); c.arc(53, h / 2 - 2.5, 1.9, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#191815';
+    c.beginPath(); c.arc(53.6, h / 2 - 2.5, 0.9, 0, Math.PI * 2); c.fill();
+    if (cos.style === 'starry') {
+      c.fillStyle = '#F5D68E';
+      c.beginPath();
+      c.moveTo(43, h/2 - 7); c.lineTo(42, h/2 - 12); c.lineTo(46, h/2 - 9);
+      c.lineTo(48.5, h/2 - 13); c.lineTo(51, h/2 - 9); c.lineTo(55, h/2 - 12);
+      c.lineTo(54, h/2 - 7); c.closePath(); c.fill();
+    }
+  }
+
+  let previewCostumeId = null;
+  let previewRaf = null;
+  let previewStart = 0;
+
+  function stopCostumePreview() {
+    if (previewRaf) { cancelAnimationFrame(previewRaf); previewRaf = null; }
+  }
+
+  function renderCostumeStage(ts) {
+    const modal = document.getElementById('modalCostumes');
+    if (modal.classList.contains('hidden')) { stopCostumePreview(); return; }
+    const cv = document.getElementById('costumeStageCv');
+    const c = cv.getContext('2d');
+    const pal = palette();
+    const cos = COSTUMES.find(x => x.id === previewCostumeId) || COSTUMES[0];
+    const cc = resolveCostumeColors(cos, pal);
+    const unlocked = records.bestScore >= cos.unlock;
+    const t = (ts - previewStart) / 1000;
+    const w = cv.width, h = cv.height;
+
+    c.clearRect(0, 0, w, h);
+    // Subtle rails inside preview
+    c.strokeStyle = pal.border;
+    c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, 16); c.lineTo(w, 16); c.moveTo(0, h - 16); c.lineTo(w, h - 16); c.stroke();
+
+    // Gentle scrolling ticks
+    const tickOff = (t * 140) % 40;
+    c.lineWidth = 1;
+    for (let x = -tickOff; x < w + 40; x += 40) {
+      c.beginPath(); c.moveTo(x, 10); c.lineTo(x, 16); c.moveTo(x, h - 16); c.lineTo(x, h - 10); c.stroke();
+    }
+
+    // Expressive gentle sinusoidal glide (calm flat line under Reduced Motion)
+    const headX = w * 0.62;
+    const amp = settings.reducedMotion ? 0 : 19;
+    const headY = h / 2 + Math.sin(t * 2.4) * amp;
+    const pts = [];
+    for (let i = 0; i <= 18; i++) {
+      const bx = headX - (18 - i) * 6;
+      const by = h / 2 + Math.sin((t - (18 - i) * 0.045) * 2.4) * amp;
+      pts.push({ x: bx, y: by });
+    }
+
+    const slope = settings.reducedMotion ? 0 : Math.cos(t * 2.4) * 0.28;
+    paintSnake(c, pts, headX, headY, slope, -5, cos, pal, t, false, !!settings.reducedMotion);
+
+    // Subtle preview tag when inspecting a locked costume
+    if (!unlocked) {
+      c.save();
+      c.fillStyle = pal.accentSoft;
+      c.strokeStyle = pal.accent;
+      c.lineWidth = 1;
+      roundRect(c, 10, 10, 68, 18, 9);
+      c.fill(); c.stroke();
+      c.fillStyle = pal.accent;
+      c.font = '600 9px Inter, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText('PREVIEW', 44, 22);
+      c.restore();
+    }
+
+    previewRaf = requestAnimationFrame(renderCostumeStage);
+  }
+
+  function updateStageMeta() {
+    const cos = COSTUMES.find(x => x.id === previewCostumeId) || COSTUMES[0];
+    const unlocked = records.bestScore >= cos.unlock;
+    const equipped = unlocked && settings.equippedCostume === cos.id;
+    document.getElementById('csTitle').textContent = cos.name;
+    document.getElementById('csDesc').textContent = cos.desc;
+    const gapEl = document.getElementById('csGap');
+    const progWrap = document.getElementById('csProgWrap');
+    const btn = document.getElementById('btnStageAction');
+    if (unlocked) {
+      gapEl.classList.add('hidden');
+      progWrap.classList.add('hidden');
+      btn.className = equipped ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
+      btn.textContent = equipped ? 'Active' : 'Equip';
+      btn.disabled = equipped;
+    } else {
+      const rem = cos.unlock - records.bestScore;
+      const pct = Math.min(100, Math.round((records.bestScore / cos.unlock) * 100));
+      gapEl.textContent = `${rem.toLocaleString()} pts to unlock (${cos.unlock.toLocaleString()})`;
+      gapEl.classList.remove('hidden');
+      document.getElementById('csProgBar').style.width = `${pct}%`;
+      progWrap.classList.remove('hidden');
+      btn.className = 'btn btn-primary btn-sm';
+      btn.textContent = 'Play';
+      btn.disabled = false;
+    }
+  }
+
+  function openCostumes(keepPreview = false) {
+    if (!keepPreview || !previewCostumeId) {
+      previewCostumeId = settings.equippedCostume || 'graphite';
+    }
+    const list = document.getElementById('costumeList');
+    list.innerHTML = '';
+    const unlockedCount = COSTUMES.filter(c => records.bestScore >= c.unlock).length;
+    document.getElementById('costumeCountBadge').textContent = `${unlockedCount} / ${COSTUMES.length}`;
+    for (const cos of COSTUMES) {
+      const unlocked = records.bestScore >= cos.unlock;
+      const equipped = unlocked && settings.equippedCostume === cos.id;
+      const isPrev = cos.id === previewCostumeId;
+      const item = document.createElement('div');
+      item.className = 'costume-item ' + (equipped ? 'equipped' : unlocked ? 'unlocked' : 'locked') + (isPrev ? ' previewing' : '');
+      item.style.cursor = 'pointer';
+      const cv = document.createElement('canvas');
+      cv.className = 'costume-preview';
+      cv.width = 72; cv.height = 28;
+      if (!unlocked) cv.style.opacity = '0.78';
+      drawCostumeSwatch(cv, cos);
+      const info = document.createElement('div');
+      info.className = 'costume-info';
+      const pct = cos.unlock > 0 ? Math.min(100, Math.round((records.bestScore / cos.unlock) * 100)) : 100;
+      info.innerHTML = `<div class="costume-name">${cos.name}</div><div class="costume-req">${unlocked ? cos.desc : `Reach ${cos.unlock.toLocaleString()} pts`}</div>` +
+        (!unlocked ? `<div class="costume-prog"><span style="width:${pct}%"></span></div>` : '');
+      const tag = document.createElement('span');
+      tag.className = 'costume-tag ' + (equipped ? 'eq' : unlocked ? 'av' : 'lk');
+      tag.textContent = equipped ? 'Active' : unlocked ? 'Equip' : 'Preview';
+      item.appendChild(cv); item.appendChild(info); item.appendChild(tag);
+      item.addEventListener('click', () => {
+        previewCostumeId = cos.id;
+        AudioEngine.unlock();
+        AudioEngine.tick();
+        if (unlocked && settings.equippedCostume !== cos.id) {
+          settings.equippedCostume = cos.id;
+          Storage.write(KEYS.SETTINGS, settings);
+        }
+        openCostumes(true);
+      });
+      list.appendChild(item);
+    }
+    updateStageMeta();
+    document.getElementById('modalCostumes').classList.remove('hidden');
+    if (!previewRaf) {
+      previewStart = performance.now();
+      previewRaf = requestAnimationFrame(renderCostumeStage);
+    }
+  }
+
+  function openRecords() {
+    document.getElementById('recordsGrid').innerHTML = [
+      ['Best Score', records.bestScore.toLocaleString()],
+      ['Best Distance', `${records.bestDistance}m`],
+      ['Highest Stage', records.highestStage || '—'],
+      ['Total Runs', records.totalRuns],
+      ['Near-Misses', records.totalNearMisses],
+      ['Best NM Streak', records.bestNearMissStreak]
+    ].map(([l, v]) => `<div class="stat-box"><span class="lbl">${l}</span><span class="val">${v}</span></div>`).join('');
+
+    const rw = document.getElementById('recentRunsWrap');
+    if (records.recentRuns.length === 0) {
+      rw.innerHTML = '<p style="font-size:13px;color:var(--text-secondary);text-align:center;">No runs yet.</p>';
+    } else {
+      rw.innerHTML = `<table class="records-table"><thead><tr><th>Date</th><th>Score</th><th>Dist</th><th>Stage</th></tr></thead><tbody>${
+        records.recentRuns.map(r => `<tr><td>${r.date}</td><td>${r.score.toLocaleString()}</td><td>${r.dist}m</td><td>S${r.stage}</td></tr>`).join('')
+      }</tbody></table>`;
+    }
+    document.getElementById('modalRecords').classList.remove('hidden');
+  }
+
+  function toggleTheme() {
+    settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+    Storage.write(KEYS.SETTINGS, settings);
+    applyTheme();
+    if (mode !== 'home') render();
+  }
+
+  function toggleMute() {
+    settings.muted = !settings.muted;
+    Storage.write(KEYS.SETTINGS, settings);
+    applyTheme();
+  }
+
+  /* === WIRE EVENTS === */
+  document.getElementById('homeThemeBtn').addEventListener('click', toggleTheme);
+  document.getElementById('btnGameTheme').addEventListener('click', toggleTheme);
+  document.getElementById('togTheme').addEventListener('click', toggleTheme);
+  document.getElementById('btnGameMute').addEventListener('click', toggleMute);
+  document.getElementById('btnModalMute').addEventListener('click', toggleMute);
+
+  document.getElementById('btnPlay').addEventListener('click', startPlay);
+  document.getElementById('btnTutorial').addEventListener('click', startTutorial);
+  document.getElementById('btnExitTut').addEventListener('click', showHome);
+  document.getElementById('btnCostumes').addEventListener('click', openCostumes);
+  document.getElementById('btnCloseCostumes').addEventListener('click', () => { stopCostumePreview(); document.getElementById('modalCostumes').classList.add('hidden'); });
+  document.getElementById('btnStageAction').addEventListener('click', () => {
+    const cos = COSTUMES.find(x => x.id === previewCostumeId) || COSTUMES[0];
+    if (records.bestScore >= cos.unlock) {
+      settings.equippedCostume = cos.id;
+      Storage.write(KEYS.SETTINGS, settings);
+      AudioEngine.flip(true);
+      openCostumes(true);
+    } else {
+      stopCostumePreview();
+      document.getElementById('modalCostumes').classList.add('hidden');
+      startPlay();
+    }
+  });
+  document.getElementById('btnEquipUnlocked').addEventListener('click', () => {
+    if (!lastUnlockedId) return;
+    settings.equippedCostume = lastUnlockedId;
+    Storage.write(KEYS.SETTINGS, settings);
+    document.getElementById('btnEquipUnlocked').textContent = 'Equipped';
+    document.getElementById('btnEquipUnlocked').disabled = true;
+    AudioEngine.stageUp();
+  });
+  document.getElementById('btnRecords').addEventListener('click', openRecords);
+  document.getElementById('btnCloseRecords').addEventListener('click', () => document.getElementById('modalRecords').classList.add('hidden'));
+
+  let settingsFrom = 'home';
+  document.getElementById('btnSettingsHome').addEventListener('click', () => { settingsFrom = 'home'; document.getElementById('clearRecordsConfirm').classList.add('hidden'); document.getElementById('modalSettings').classList.remove('hidden'); });
+  document.getElementById('btnPauseSettings').addEventListener('click', () => { settingsFrom = 'pause'; document.getElementById('modalPause').classList.add('hidden'); document.getElementById('clearRecordsConfirm').classList.add('hidden'); document.getElementById('modalSettings').classList.remove('hidden'); });
+  document.getElementById('btnCloseSettings').addEventListener('click', () => {
+    document.getElementById('modalSettings').classList.add('hidden');
+    if (settingsFrom === 'pause') document.getElementById('modalPause').classList.remove('hidden');
+  });
+
+  document.getElementById('rngVolume').addEventListener('input', (e) => {
+    settings.sfxVolume = Number(e.target.value) / 100;
+    if (settings.sfxVolume > 0 && settings.muted) settings.muted = false;
+    Storage.write(KEYS.SETTINGS, settings);
+    applyTheme();
+  });
+  document.getElementById('togMotion').addEventListener('click', () => {
+    settings.reducedMotion = !settings.reducedMotion;
+    Storage.write(KEYS.SETTINGS, settings);
+    applyTheme();
+  });
+  document.getElementById('btnClearRecords').addEventListener('click', () => document.getElementById('clearRecordsConfirm').classList.remove('hidden'));
+  document.getElementById('btnCancelClear').addEventListener('click', () => document.getElementById('clearRecordsConfirm').classList.add('hidden'));
+  document.getElementById('btnDoClear').addEventListener('click', () => {
+    records = structuredClone(DEFAULT_RECORDS);
+    settings.equippedCostume = 'graphite';
+    Storage.write(KEYS.SETTINGS, settings);
+    Storage.write(KEYS.RECORDS, records);
+    document.getElementById('clearRecordsConfirm').classList.add('hidden');
+    showHome();
+  });
+
+  document.getElementById('btnPause').addEventListener('click', pauseGame);
+  document.getElementById('btnResume').addEventListener('click', resumeGame);
+  document.getElementById('btnPauseRestart').addEventListener('click', () => document.getElementById('pauseRestartConfirm').classList.remove('hidden'));
+  document.getElementById('btnCancelRestart').addEventListener('click', () => document.getElementById('pauseRestartConfirm').classList.add('hidden'));
+  document.getElementById('btnDoRestart').addEventListener('click', () => { document.getElementById('modalPause').classList.add('hidden'); startPlay(); });
+  document.getElementById('btnPauseHome').addEventListener('click', showHome);
+
+  document.getElementById('btnPlayAgain').addEventListener('click', startPlay);
+  document.getElementById('btnGoHome').addEventListener('click', showHome);
+
+  // Flip inputs (full gameplay screen, ignoring buttons so taps never miss)
+  document.getElementById('screenGame').addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    e.preventDefault();
+    doFlip();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'arrowup' || k === 'arrowdown') e.preventDefault();
+    if (mode === 'gameover' && (k === ' ' || k === 'enter')) {
+      startPlay();
+      return;
+    }
+    if ((mode === 'play' || mode === 'tutorial') && (k === 'p' || k === 'escape')) {
+      pauseGame();
+      return;
+    }
+    if ((mode === 'play' || mode === 'tutorial') && (k === ' ' || k === 'arrowup' || k === 'arrowdown' || k === 'w' || k === 's')) {
+      doFlip();
+    }
+  });
+
+  function copyDiscord(btn) {
+    const user = 'hedden_101';
+    const done = () => {
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1400);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(user).then(done).catch(() => { fallbackCopy(user); done(); });
+    } else {
+      fallbackCopy(user); done();
+    }
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  document.getElementById('btnCopyDiscordHome').addEventListener('click', (e) => copyDiscord(e.currentTarget));
+  document.getElementById('btnCopyDiscordSettings').addEventListener('click', (e) => copyDiscord(e.currentTarget));
+
+  // Init
+  applyTheme();
+  showHome();
+})();
+</script>
+</body>
+</html>
