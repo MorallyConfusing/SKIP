@@ -271,6 +271,8 @@
     height: 100%;
     cursor: pointer;
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -323,6 +325,7 @@
     position: relative;
     cursor: pointer;
     touch-action: none;
+    -webkit-tap-highlight-color: transparent;
   }
   canvas#gameCanvas {
     display: block;
@@ -739,7 +742,7 @@
   const STONE_SIZE = 28;
   const STONE_HIT = 22;
   const SNAP_DUR = 0.095; // 95ms
-  const NEAR_MISS_WIN = 68;
+  const NEAR_MISS_WIN = 46;
   const HITSTOP_DUR = 0.11;
 
   /* === SNAKE COSTUMES (Unlocked by Best Score) === */
@@ -820,38 +823,48 @@
     }
 
     // Spine patterns (progressive exotic detail)
-    if (!isHit && pts.length > 3) {
+    if (!isHit && pts.length >= 2) {
+      // Interpolate sample points when tail is short (e.g. 0m start or Reduced Motion)
+      let drawPts = pts;
+      if (pts.length < 10) {
+        drawPts = [];
+        const p0 = pts[0], p1 = pts[pts.length - 1];
+        for (let m = 0; m <= 12; m++) {
+          const u = m / 12;
+          drawPts.push({ x: p0.x + (p1.x - p0.x) * u, y: p0.y + (p1.y - p0.y) * u });
+        }
+      }
       if (cos.style === 'dots') {
         c.fillStyle = cc.spine;
-        for (let i = Math.max(2, Math.floor(pts.length * 0.28)); i < pts.length - 1; i += 4) {
-          const u = i / (pts.length - 1);
-          c.beginPath(); c.arc(pts[i].x, pts[i].y, 1.4 + u * 1.3, 0, Math.PI * 2); c.fill();
+        for (let i = Math.max(2, Math.floor(drawPts.length * 0.28)); i < drawPts.length - 1; i += 3) {
+          const u = i / (drawPts.length - 1);
+          c.beginPath(); c.arc(drawPts[i].x, drawPts[i].y, 1.4 + u * 1.3, 0, Math.PI * 2); c.fill();
         }
       } else if (cos.style === 'line') {
         c.strokeStyle = cc.spine; c.lineWidth = 1.6;
         c.beginPath();
-        for (let i = 3; i < pts.length; i++) {
-          if (i === 3) c.moveTo(pts[i].x, pts[i].y); else c.lineTo(pts[i].x, pts[i].y);
+        for (let i = 2; i < drawPts.length; i++) {
+          if (i === 2) c.moveTo(drawPts[i].x, drawPts[i].y); else c.lineTo(drawPts[i].x, drawPts[i].y);
         }
         c.stroke();
       } else if (cos.style === 'stitch') {
         c.strokeStyle = cc.spine; c.lineWidth = 1.3;
-        for (let i = 3; i < pts.length - 1; i += 3) {
-          const pt = pts[i];
+        for (let i = 2; i < drawPts.length - 1; i += 2) {
+          const pt = drawPts[i];
           c.beginPath(); c.moveTo(pt.x - 3, pt.y - 3); c.lineTo(pt.x + 3, pt.y + 3); c.stroke();
         }
       } else if (cos.style === 'rings') {
-        for (let i = 3; i < pts.length - 1; i += 4) {
-          const pt = pts[i];
-          const u = i / (pts.length - 1);
+        for (let i = 2; i < drawPts.length - 1; i += 3) {
+          const pt = drawPts[i];
+          const u = i / (drawPts.length - 1);
           c.fillStyle = cc.spine;
           c.beginPath(); c.arc(pt.x, pt.y, 2 + u * 1.4, 0, Math.PI * 2); c.fill();
           c.strokeStyle = cos.outline; c.lineWidth = 1; c.stroke();
         }
       } else if (cos.style === 'leaf') {
         c.strokeStyle = cc.spine; c.lineWidth = 1.3;
-        for (let i = 3; i < pts.length - 1; i += 3) {
-          const pt = pts[i];
+        for (let i = 2; i < drawPts.length - 1; i += 2) {
+          const pt = drawPts[i];
           c.beginPath();
           c.moveTo(pt.x - 4, pt.y - 3.5); c.lineTo(pt.x + 1, pt.y); c.lineTo(pt.x - 4, pt.y + 3.5);
           c.stroke();
@@ -859,42 +872,44 @@
       } else if (cos.style === 'foil') {
         c.strokeStyle = cc.spine; c.lineWidth = 1.8; c.setLineDash([4, 3]);
         c.beginPath();
-        for (let i = 2; i < pts.length; i++) {
-          if (i === 2) c.moveTo(pts[i].x, pts[i].y); else c.lineTo(pts[i].x, pts[i].y);
+        for (let i = 2; i < drawPts.length; i++) {
+          if (i === 2) c.moveTo(drawPts[i].x, drawPts[i].y); else c.lineTo(drawPts[i].x, drawPts[i].y);
         }
         c.stroke(); c.setLineDash([]);
       } else if (cos.style === 'starry') {
-        // Starry night sky twinkling inside the Sovereign's body
-        for (let i = 2; i < pts.length; i += 2) {
-          const pt = pts[i];
-          const u = i / (pts.length - 1);
-          const oy = Math.sin(i * 2.7) * (2.2 + u * 3.8);
-          const twinkle = isReduced ? 1 : (0.55 + 0.45 * Math.sin(t * 7 + i * 1.9));
+        for (let i = 1; i < drawPts.length; i += 1) {
+          const pt = drawPts[i];
+          const u = i / (drawPts.length - 1);
+          const oy = Math.sin(i * 2.7) * (2.0 + u * 3.8);
+          const twinkle = isReduced ? 1 : (0.55 + 0.45 * Math.sin(Math.max(0, t) * 7 + i * 1.9));
           c.save();
           c.globalAlpha = twinkle;
-          c.fillStyle = (i % 4 === 0) ? '#FFFFFF' : cc.spine;
+          c.fillStyle = (i % 3 === 0) ? '#FFFFFF' : cc.spine;
           c.beginPath();
-          c.arc(pt.x, pt.y + oy, (i % 6 === 0) ? 1.8 : 1.1, 0, Math.PI * 2);
+          c.arc(pt.x, pt.y + oy, (i % 4 === 0) ? 1.8 : 1.1, 0, Math.PI * 2);
           c.fill();
           c.restore();
         }
       }
     }
 
-    // Floating trailing sparks / stardust (Tier 5+)
-    if (cos.sparks && !isHit && !isReduced && pts.length > 4) {
-      const sparkCount = cos.sparks === 'star' ? 5 : 3;
+    // Floating trailing sparks / stardust (Tier 5+) — safe bounds guard
+    if (cos.sparks && !isHit && !isReduced && pts.length >= 2) {
+      const safeT = Math.max(0, t);
+      const sparkCount = cos.sparks === 'star' ? 6 : 3;
+      const span = Math.max(1, pts.length - 1);
       for (let k = 0; k < sparkCount; k++) {
-        const idx = Math.floor(((t * 14 + k * 7) % (pts.length - 2)));
+        const idx = ((Math.floor(safeT * 14 + k * 7) % span) + span) % span;
         const base = pts[idx];
+        if (!base) continue;
         const sy = base.y + Math.sin(t * 6 + k * 2.3) * (cos.sparks === 'star' ? 14 : 10);
         const sx = base.x - k * 3;
         c.save();
         c.globalAlpha = 0.55 + 0.4 * Math.sin(t * 9 + k);
-        c.fillStyle = cos.sparks === 'ivory' ? '#EEF4EA' : (k % 2 === 0 ? '#FFFFFF' : cc.spine);
+        c.fillStyle = cos.sparks === 'ivory' ? '#5D725B' : (cos.sparks === 'star' ? (k % 2 === 0 ? '#D8A23E' : '#8C64C4') : '#C89B3C');
         if (cos.sparks === 'star') {
           // Crisp 4-point star glint
-          const r = 3.2;
+          const r = 4.0;
           c.beginPath();
           c.moveTo(sx, sy - r); c.lineTo(sx + r * 0.3, sy - r * 0.3);
           c.lineTo(sx + r, sy); c.lineTo(sx + r * 0.3, sy + r * 0.3);
@@ -1009,13 +1024,13 @@
   let lastUnlockedId = null;
 
   const STAGES = [
-    { stage: 1, minM: 0,    maxM: 125,  sMin: 330, sMax: 375, gapF: 2.9 },
-    { stage: 2, minM: 125,  maxM: 300,  sMin: 375, sMax: 425, gapF: 2.6 },
-    { stage: 3, minM: 300,  maxM: 520,  sMin: 425, sMax: 470, gapF: 2.35 },
-    { stage: 4, minM: 520,  maxM: 780,  sMin: 470, sMax: 515, gapF: 2.2 },
-    { stage: 5, minM: 780,  maxM: 1100, sMin: 515, sMax: 555, gapF: 2.1 },
-    { stage: 6, minM: 1100, maxM: 1450, sMin: 555, sMax: 595, gapF: 2.05 },
-    { stage: 7, minM: 1450, maxM: 999999, sMin: 595, sMax: 670, gapF: 2.0 }
+    { stage: 1, minM: 0,    maxM: 110,  sMin: 330, sMax: 375, gapF: 2.45 },
+    { stage: 2, minM: 110,  maxM: 260,  sMin: 375, sMax: 425, gapF: 2.05 },
+    { stage: 3, minM: 260,  maxM: 460,  sMin: 425, sMax: 475, gapF: 1.75 },
+    { stage: 4, minM: 460,  maxM: 700,  sMin: 475, sMax: 520, gapF: 1.55 },
+    { stage: 5, minM: 700,  maxM: 1000, sMin: 520, sMax: 565, gapF: 1.45 },
+    { stage: 6, minM: 1000, maxM: 1350, sMin: 565, sMax: 605, gapF: 1.40 },
+    { stage: 7, minM: 1350, maxM: 999999, sMin: 605, sMax: 680, gapF: 1.35 }
   ];
 
   function getStageInfo(distM) {
@@ -1119,15 +1134,18 @@
 
   function spawnNextChunk() {
     const info = getStageInfo(run.distM);
-    const minGap = Math.max(115, info.speed * SNAP_DUR * info.gapF);
+    // Tight, escalating reaction gap (never below 84px reaction floor)
+    const minGap = Math.max(84, info.speed * SNAP_DUR * info.gapF);
     const lastHaz = run.hazards[run.hazards.length - 1];
-    const baseRight = lastHaz ? lastHaz.x + lastHaz.w : logW + 100;
-    let x = Math.max(run.nextSpawnX, baseRight + minGap * (0.95 + Math.random() * 0.35));
+    const baseRight = lastHaz ? lastHaz.x + lastHaz.w : logW + 80;
+    const jitter = 0.82 + Math.random() * 0.23;
+    let x = Math.max(run.nextSpawnX, baseRight + minGap * jitter);
 
     const pickRail = () => {
       if (run.sameRailCount >= 3) return run.lastRail === 'top' ? 'bot' : 'top';
       return Math.random() < 0.5 ? 'top' : 'bot';
     };
+    const flipRail = (r) => r === 'top' ? 'bot' : 'top';
     const recordRail = (r) => {
       if (r === run.lastRail) run.sameRailCount += 1;
       else { run.lastRail = r; run.sameRailCount = 1; }
@@ -1136,36 +1154,62 @@
     const st = info.stage;
     const roll = Math.random();
 
-    if (st >= 6 && roll < 0.17) {
+    if (st >= 5 && roll < 0.24) {
+      // 4-Flip Rapid Cascade (4 tight alternating pins)
+      const r1 = pickRail();
+      const r2 = flipRail(r1);
+      const g = Math.max(84, minGap * 0.88);
+      run.hazards.push({ type: 'pin', rail: r1, x, w: 26, h: 48, nmDone: false });
+      run.hazards.push({ type: 'pin', rail: r2, x: x + 26 + g, w: 26, h: 48, nmDone: false });
+      run.hazards.push({ type: 'pin', rail: r1, x: x + 52 + g * 2, w: 26, h: 48, nmDone: false });
+      run.hazards.push({ type: 'pin', rail: r2, x: x + 78 + g * 3, w: 26, h: 48, nmDone: false });
+      recordRail(r2);
+      run.nextSpawnX = x + 104 + g * 3 + minGap * 0.95;
+    } else if (st >= 5 && roll < 0.46) {
+      // Bar-to-Pin Snap (brisk alternating rhythm)
+      const r1 = pickRail();
+      const r2 = flipRail(r1);
+      const g = Math.max(84, minGap * 0.88);
+      run.hazards.push({ type: 'bar', rail: r1, x, w: 86, h: 44, nmDone: false });
+      run.hazards.push({ type: 'pin', rail: r2, x: x + 86 + g, w: 26, h: 48, nmDone: false });
+      run.hazards.push({ type: 'pin', rail: r1, x: x + 112 + g * 1.9, w: 26, h: 48, nmDone: false });
+      recordRail(r1);
+      run.nextSpawnX = x + 138 + g * 1.9 + minGap * 0.95;
+    } else if (st >= 3 && roll < 0.62) {
+      // Triple-Flip Cascade (3 crisp alternating pins)
+      const r1 = pickRail();
+      const r2 = flipRail(r1);
+      const g = Math.max(84, minGap * 0.90);
+      run.hazards.push({ type: 'pin', rail: r1, x, w: 26, h: 48, nmDone: false });
+      run.hazards.push({ type: 'pin', rail: r2, x: x + 26 + g, w: 26, h: 48, nmDone: false });
+      run.hazards.push({ type: 'pin', rail: r1, x: x + 52 + g * 2, w: 26, h: 48, nmDone: false });
+      recordRail(r1);
+      run.nextSpawnX = x + 78 + g * 2 + minGap * 0.98;
+    } else if (st >= 4 && roll < 0.78) {
+      // Pulse hazard enters earlier at Stage 4 (460m+)
       const r = pickRail();
       run.hazards.push({ type: 'pulse', rail: r, x, w: 46, h: 28, hTarget: 58, triggered: false, nmDone: false, pulse: true });
       recordRail(r);
-      run.nextSpawnX = x + 46 + minGap;
-    } else if (st >= 4 && roll < 0.38) {
+      run.nextSpawnX = x + 46 + minGap * 0.92;
+    } else if (st >= 4 && roll < 0.88) {
       const r1 = pickRail();
-      const r2 = r1 === 'top' ? 'bot' : 'top';
-      run.hazards.push({ type: 'bar', rail: r1, x, w: 78, h: 44, nmDone: false });
-      run.hazards.push({ type: 'bar', rail: r2, x: x + 78 + Math.max(minGap * 0.9, 108), w: 78, h: 44, nmDone: false });
+      const r2 = flipRail(r1);
+      const g = Math.max(88, minGap * 0.88);
+      run.hazards.push({ type: 'bar', rail: r1, x, w: 74, h: 44, nmDone: false });
+      run.hazards.push({ type: 'bar', rail: r2, x: x + 74 + g, w: 74, h: 44, nmDone: false });
       recordRail(r2);
-      run.nextSpawnX = x + 156 + minGap * 1.9;
-    } else if (st >= 3 && roll < 0.62) {
-      const r1 = pickRail();
-      const r2 = r1 === 'top' ? 'bot' : 'top';
-      run.hazards.push({ type: 'pin', rail: r1, x, w: 26, h: 48, nmDone: false });
-      run.hazards.push({ type: 'pin', rail: r2, x: x + 26 + minGap * 0.98, w: 26, h: 48, nmDone: false });
-      recordRail(r2);
-      run.nextSpawnX = x + 52 + minGap * 2.05;
-    } else if (st >= 2 && roll < 0.80) {
+      run.nextSpawnX = x + 148 + g + minGap * 0.95;
+    } else if (st >= 2 && roll < 0.86) {
       const r = pickRail();
-      const w = 92 + Math.floor(Math.random() * 38);
+      const w = 88 + Math.floor(Math.random() * 34);
       run.hazards.push({ type: 'bar', rail: r, x, w, h: 44, nmDone: false });
       recordRail(r);
-      run.nextSpawnX = x + w + minGap;
+      run.nextSpawnX = x + w + minGap * 0.95;
     } else {
       const r = pickRail();
       run.hazards.push({ type: 'pin', rail: r, x, w: 26, h: 48, nmDone: false });
       recordRail(r);
-      run.nextSpawnX = x + 26 + minGap * (0.95 + Math.random() * 0.25);
+      run.nextSpawnX = x + 26 + minGap * 0.92;
     }
   }
 
@@ -1225,7 +1269,7 @@
         run.lastNmTime = run.time;
         const newMult = run.nmStreak >= 7 ? 4 : run.nmStreak >= 4 ? 3 : run.nmStreak >= 2 ? 2 : 1;
         run.mult = newMult;
-        const bonus = 50 * newMult;
+        const bonus = 35 * newMult;
         run.score += bonus;
         AudioEngine.nearMiss(newMult);
         run.pulses.push({ x: px, y: run.y, r: 14, maxR: 46, a: 1 });
@@ -1309,8 +1353,8 @@
         AudioEngine.stageUp();
         run.floaters.push({ x: logW * 0.5, y: LOG_H * 0.45, text: `Stage ${run.stage} · +${bonus}`, t: 0, center: true });
       }
-      // Multiplier decay after 14s without near-miss
-      if (run.mult > 1 && run.time - run.lastNmTime > 14) {
+      // Multiplier decay after 7s without near-miss
+      if (run.mult > 1 && run.time - run.lastNmTime > 7) {
         run.mult -= 1;
         run.nmStreak = run.mult === 1 ? 0 : run.mult === 2 ? 2 : 4;
         run.lastNmTime = run.time;
@@ -1362,7 +1406,7 @@
     const pHalf = STONE_HIT / 2;
     const pL = px - pHalf, pR = px + pHalf, pT = run.y - pHalf, pB = run.y + pHalf;
     for (const h of run.hazards) {
-      const ix = h.w * 0.18, iy = h.h * 0.18;
+      const ix = h.w * 0.10, iy = h.h * 0.10;
       const hL = h.x + ix, hR = h.x + h.w - ix;
       const hT = h.rail === 'top' ? RAIL_TOP + iy : RAIL_BOT - h.h + iy;
       const hB = h.rail === 'top' ? RAIL_TOP + h.h - iy : RAIL_BOT - iy;
@@ -1482,27 +1526,150 @@
       ctx.translate((Math.random() - 0.5) * amt, (Math.random() - 0.5) * amt);
     }
 
-    // Subtle scrolling ruler ticks along drafting sheet
-    const tickSpacing = 48;
-    const offset = run ? (run.distPx % tickSpacing) : 0;
+    // Drafting motion lines, meter guides & speed streaks (sells rising velocity)
+    const distPx = run ? run.distPx : 0;
+    const speedRatio = run ? Math.min(1, Math.max(0, (run.speed - 330) / 350)) : 0;
+
+    // 1. Faint vertical guide lines every 25m (1000px) with crisp meter labels every 50m
+    const majorStep = 200; // 5m spacing
+    const startIdx = Math.floor(distPx / majorStep);
+    const endIdx = Math.ceil((distPx + logW) / majorStep) + 1;
+    ctx.save();
+    for (let idx = startIdx; idx <= endIdx; idx++) {
+      const gx = idx * majorStep - distPx;
+      if (idx % 5 === 0) {
+        ctx.strokeStyle = pal.border;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(gx, RAIL_TOP);
+        ctx.lineTo(gx, RAIL_BOT);
+        ctx.stroke();
+        if (idx > 0 && idx % 10 === 0) {
+          ctx.globalAlpha = 0.7;
+          ctx.fillStyle = pal.sec;
+          ctx.font = '500 9px Inter, system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${idx * 5}m`, gx, RAIL_TOP - 13);
+        }
+      }
+    }
+    ctx.restore();
+
+    // 2. Alternating minor + major scrolling ruler ticks (lean backward with speed)
+    const tickSpacing = 36;
+    const tIdx0 = Math.floor(distPx / tickSpacing);
+    const tIdx1 = Math.ceil((distPx + logW) / tickSpacing) + 1;
+    const tickSkew = settings.reducedMotion ? 0 : speedRatio * 5.5;
     ctx.strokeStyle = pal.border;
     ctx.lineWidth = 1;
-    for (let x = -offset; x < logW + tickSpacing; x += tickSpacing) {
+    for (let i = tIdx0; i <= tIdx1; i++) {
+      const x = i * tickSpacing - distPx;
+      const major = i % 4 === 0;
+      const len = major ? 9.5 + speedRatio * 2.5 : 4.5 + speedRatio * 1.5;
       ctx.beginPath();
-      ctx.moveTo(x, RAIL_TOP - 8);
-      ctx.lineTo(x, RAIL_TOP);
-      ctx.moveTo(x, RAIL_BOT);
-      ctx.lineTo(x, RAIL_BOT + 8);
+      ctx.moveTo(x - tickSkew, RAIL_TOP - len); ctx.lineTo(x, RAIL_TOP);
+      ctx.moveTo(x, RAIL_BOT); ctx.lineTo(x - tickSkew, RAIL_BOT + len);
       ctx.stroke();
     }
-    // Very faint midline
+
+    // 2b. Fast peripheral margin dashes above top rail and below bottom rail
+    if (!settings.reducedMotion && run) {
+      ctx.save();
+      ctx.strokeStyle = pal.borderStrong;
+      ctx.globalAlpha = 0.22 + speedRatio * 0.28;
+      ctx.lineWidth = 1;
+      const mSpan = logW + 160;
+      const mCount = 4 + Math.round(speedRatio * 4);
+      for (let m = 0; m < mCount; m++) {
+        const my = m % 2 === 0 ? RAIL_TOP - 22 - (m % 3) * 4 : RAIL_BOT + 20 + (m % 3) * 4;
+        const mRate = 1.18 + (m % 2) * 0.22;
+        const mLen = 18 + speedRatio * 34;
+        const mx = mSpan - (((distPx * mRate) + m * 227) % mSpan) - 80;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(mx + mLen, my);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 3. Scrolling dashed midline (stretches longer as velocity climbs)
     ctx.save();
-    ctx.setLineDash([4, 8]);
+    const dashLen = 8 + (settings.reducedMotion ? 0 : speedRatio * 18);
+    const gapLen = 12 + (settings.reducedMotion ? 0 : speedRatio * 5);
+    const dashPeriod = dashLen + gapLen;
+    ctx.strokeStyle = pal.borderStrong;
+    ctx.globalAlpha = 0.50 + speedRatio * 0.22;
+    ctx.lineWidth = 1 + speedRatio * 0.35;
+    ctx.setLineDash([dashLen, gapLen]);
+    ctx.lineDashOffset = distPx % dashPeriod;
     ctx.beginPath();
     ctx.moveTo(0, (RAIL_TOP + RAIL_BOT) / 2);
     ctx.lineTo(logW, (RAIL_TOP + RAIL_BOT) / 2);
     ctx.stroke();
     ctx.restore();
+
+    // 4. Two-plane parallax horizontal speed streaks (disabled under Reduced Motion)
+    if (!settings.reducedMotion && run) {
+      // Far depth plane (slower, softer)
+      ctx.save();
+      ctx.strokeStyle = pal.border;
+      const farCount = 5 + Math.round(speedRatio * 4);
+      for (let k = 0; k < farCount; k++) {
+        const laneY = RAIL_TOP + 18 + ((k * 41) % (RAIL_BOT - RAIL_TOP - 36));
+        const pRate = 0.32 + (k % 3) * 0.14;
+        const streakLen = 16 + (k % 3) * 12 + speedRatio * 24;
+        const span = logW + 140;
+        const sx = span - (((distPx * pRate) + k * 193) % span) - 70;
+        ctx.globalAlpha = 0.24 + speedRatio * 0.18;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx, laneY);
+        ctx.lineTo(sx + streakLen, laneY);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Near foreground air-rush plane (faster than the rails, grows with acceleration)
+      ctx.save();
+      const nearCount = 4 + Math.round(speedRatio * 7);
+      for (let k = 0; k < nearCount; k++) {
+        const laneY = RAIL_TOP + 14 + ((k * 53 + 17) % (RAIL_BOT - RAIL_TOP - 28));
+        const pRate = 1.28 + (k % 4) * 0.14;
+        const streakLen = 28 + (k % 3) * 18 + speedRatio * 56;
+        const span = logW + 220;
+        const sx = span - (((distPx * pRate) + k * 157) % span) - 110;
+        const useAccent = speedRatio > 0.35 && k % 4 === 0;
+        ctx.strokeStyle = useAccent ? pal.accent : pal.borderStrong;
+        ctx.globalAlpha = (useAccent ? 0.22 : 0.32) + speedRatio * 0.28;
+        ctx.lineWidth = k % 3 === 0 ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(sx, laneY);
+        ctx.lineTo(sx + streakLen, laneY);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Subtle trailing slipstream wake behind player head
+      const wakeX = playerX() - 16;
+      const wakeY = run.y;
+      const wakeOffset = run.rail === 'bot' ? -1 : 1;
+      ctx.save();
+      ctx.strokeStyle = pal.borderStrong;
+      for (let w = 0; w < 2; w++) {
+        const wy = wakeY + wakeOffset * (11 + w * 6);
+        const wLen = 20 + speedRatio * 36 - w * 8;
+        const wShift = (distPx * 0.9 + w * 29) % 18;
+        ctx.globalAlpha = (0.16 + speedRatio * 0.26) * (w === 0 ? 1 : 0.65);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(wakeX - wShift - wLen, wy);
+        ctx.lineTo(wakeX - wShift, wy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Two parallel ink rails
     ctx.strokeStyle = pal.text;
@@ -1580,348 +1747,11 @@
     const eyeY = run.rail === 'bot' ? -5.2 : 5.2;
     paintSnake(ctx, snakePts, px, run.y, headAngle, eyeY, cos, pal, run.time, mode === 'hitstop', !!settings.reducedMotion);
 
-    // Pulses & floaters
-    for (const p of run.pulses) { p.r += 110 * dt; p.a -= 2.4 * dt; }
-    run.pulses = run.pulses.filter(p => p.a > 0);
-    for (const f of run.floaters) { f.t += dt; f.y -= 28 * dt; }
-    run.floaters = run.floaters.filter(f => f.t < 0.9);
-
-    // Collision check (forgiving inset hitboxes)
-    const pHalf = STONE_HIT / 2;
-    const pL = px - pHalf, pR = px + pHalf, pT = run.y - pHalf, pB = run.y + pHalf;
-    for (const h of run.hazards) {
-      const ix = h.w * 0.18, iy = h.h * 0.18;
-      const hL = h.x + ix, hR = h.x + h.w - ix;
-      const hT = h.rail === 'top' ? RAIL_TOP + iy : RAIL_BOT - h.h + iy;
-      const hB = h.rail === 'top' ? RAIL_TOP + h.h - iy : RAIL_BOT - iy;
-      if (pR > hL && pL < hR && pB > hT && pT < hB) {
-        if (mode === 'tutorial') {
-          // Safe bounce in tutorial: reset beat gently
-          AudioEngine.flip(true);
-          setupTutBeat(tut.step);
-          return;
-        }
-        triggerCrash(px, run.y);
-        return;
-      }
-    }
-
-    // Cleanup & Spawn
-    run.hazards = run.hazards.filter(h => h.x + h.w > -60);
-    if (mode === 'play') {
-      const last = run.hazards[run.hazards.length - 1];
-      if (!last || last.x < logW + 180) spawnNextChunk();
-    } else if (mode === 'tutorial' && run.hazards.length === 0) {
-      if (tut.step < 2) {
-        setupTutBeat(tut.step + 1);
-      } else if (tut.passed) {
-        document.getElementById('tutPill').textContent = 'Ready! Starting a run…';
-        setTimeout(() => { if (mode === 'tutorial') startPlay(); }, 650);
-        tut.step = 3;
-      } else {
-        setupTutBeat(2);
-      }
-    }
-
-    // Update HUD
-    document.getElementById('hudScore').textContent = Math.floor(run.score).toLocaleString();
-    document.getElementById('hudDist').textContent = `${Math.floor(run.distM)}m`;
-    document.getElementById('hudStage').textContent = run.stage;
-    const mb = document.getElementById('hudMult');
-    mb.textContent = `×${run.mult}`;
-    mb.classList.toggle('active', run.mult > 1);
-  }
-
-  function triggerCrash(x, y) {
-    mode = 'hitstop';
-    run.hitstopT = HITSTOP_DUR;
-    run.shakeT = settings.reducedMotion ? 0 : 0.18;
-    run.crashX = x;
-    run.crashY = y;
-    run.pulses.push({ x, y, r: 10, maxR: 72, a: 1 });
-    AudioEngine.impact();
-  }
-
-  function openGameOver() {
-    mode = 'gameover';
-    const prevBest = records.bestScore;
-    const finalScore = Math.floor(run.score);
-    const finalDist = Math.floor(run.distM);
-    const isNew = finalScore > prevBest;
-    records.bestScore = Math.max(records.bestScore, finalScore);
-    const newlyUnlocked = COSTUMES.filter(c => c.unlock > prevBest && c.unlock <= records.bestScore);
-    const banner = document.getElementById('goUnlockBanner');
-    if (newlyUnlocked.length > 0) {
-      const topC = newlyUnlocked[newlyUnlocked.length - 1];
-      lastUnlockedId = topC.id;
-      document.getElementById('goUnlockTitle').textContent = topC.name;
-      document.getElementById('goUnlockSub').textContent = newlyUnlocked.length > 1 ? `+${newlyUnlocked.length - 1} more unlocked!` : `Unlocked at ${topC.unlock.toLocaleString()} pts`;
-      document.getElementById('btnEquipUnlocked').textContent = 'Equip';
-      document.getElementById('btnEquipUnlocked').disabled = false;
-      banner.classList.remove('hidden');
-    } else {
-      lastUnlockedId = null;
-      banner.classList.add('hidden');
-    }
-    const nextLocked = COSTUMES.find(c => c.unlock > records.bestScore);
-    const goNext = document.getElementById('goNextUnlock');
-    if (nextLocked && newlyUnlocked.length === 0) {
-      const rem = nextLocked.unlock - records.bestScore;
-      const pct = Math.min(100, Math.round((records.bestScore / nextLocked.unlock) * 100));
-      document.getElementById('goNextName').textContent = `Next: ${nextLocked.name}`;
-      document.getElementById('goNextLeft').textContent = `${rem.toLocaleString()} pts away`;
-      document.getElementById('goNextBar').style.width = `${pct}%`;
-      goNext.classList.remove('hidden');
-    } else {
-      goNext.classList.add('hidden');
-    }
-    records.bestDistance = Math.max(records.bestDistance, finalDist);
-    records.highestStage = Math.max(records.highestStage, run.stage);
-    records.bestNearMissStreak = Math.max(records.bestNearMissStreak, run.nmStreak);
-    records.totalRuns += 1;
-    records.totalNearMisses += run.nmTotal;
-    records.longestTimeSeconds = Math.max(records.longestTimeSeconds, Math.floor(run.time));
-    records.recentRuns.unshift({ date: new Date().toLocaleDateString(), score: finalScore, dist: finalDist, stage: run.stage, nm: run.nmTotal });
-    records.recentRuns = records.recentRuns.slice(0, 10);
-    Storage.write(KEYS.RECORDS, records);
-
-    document.getElementById('goNewRecord').classList.toggle('hidden', !isNew);
-    document.getElementById('goStatsGrid').innerHTML = [
-      ['Score', finalScore.toLocaleString()],
-      ['Personal Best', records.bestScore.toLocaleString()],
-      ['Distance', `${finalDist}m`],
-      ['Stage', run.stage],
-      ['Time Survived', fmtTime(run.time)],
-      ['Near-Misses', run.nmTotal]
-    ].map(([l, v]) => `<div class="stat-box"><span class="lbl">${l}</span><span class="val">${v}</span></div>`).join('');
-    document.getElementById('modalGameOver').classList.remove('hidden');
-  }
-
-  /* === RENDER === */
-  function render() {
-    const pal = palette();
-    ctx.save();
-    ctx.fillStyle = pal.surface;
-    ctx.fillRect(0, 0, logW, LOG_H);
-
-    // Subtle impact shake
-    if (run && run.shakeT > 0 && !settings.reducedMotion) {
-      const amt = (run.shakeT / 0.18) * 5;
-      ctx.translate((Math.random() - 0.5) * amt, (Math.random() - 0.5) * amt);
-    }
-
-    // Subtle scrolling ruler ticks along drafting sheet
-    const tickSpacing = 48;
-    const offset = run ? (run.distPx % tickSpacing) : 0;
-    ctx.strokeStyle = pal.border;
-    ctx.lineWidth = 1;
-    for (let x = -offset; x < logW + tickSpacing; x += tickSpacing) {
-      ctx.beginPath();
-      ctx.moveTo(x, RAIL_TOP - 8);
-      ctx.lineTo(x, RAIL_TOP);
-      ctx.moveTo(x, RAIL_BOT);
-      ctx.lineTo(x, RAIL_BOT + 8);
-      ctx.stroke();
-    }
-    // Very faint midline
-    ctx.save();
-    ctx.setLineDash([4, 8]);
-    ctx.beginPath();
-    ctx.moveTo(0, (RAIL_TOP + RAIL_BOT) / 2);
-    ctx.lineTo(logW, (RAIL_TOP + RAIL_BOT) / 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Two parallel ink rails
-    ctx.strokeStyle = pal.text;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, RAIL_TOP); ctx.lineTo(logW, RAIL_TOP);
-    ctx.moveTo(0, RAIL_BOT); ctx.lineTo(logW, RAIL_BOT);
-    ctx.stroke();
-
-    if (!run) { ctx.restore(); return; }
-    const px = playerX();
-
-    // First-run diegetic cue or tutorial near-miss zone
-    for (const h of run.hazards) {
-      if ((run.showCue && h === run.hazards[0]) || h.nmGuide) {
-        const zoneL = h.x - NEAR_MISS_WIN;
-        ctx.fillStyle = pal.accentSoft;
-        if (h.rail === 'bot') ctx.fillRect(zoneL, RAIL_BOT - 38, NEAR_MISS_WIN, 37);
-        else ctx.fillRect(zoneL, RAIL_TOP + 1, NEAR_MISS_WIN, 37);
-        ctx.strokeStyle = pal.accent;
-        ctx.lineWidth = 1;
-        ctx.setLineDash([3, 3]);
-        ctx.strokeRect(zoneL, h.rail === 'bot' ? RAIL_BOT - 38 : RAIL_TOP + 1, NEAR_MISS_WIN, 37);
-        ctx.setLineDash([]);
-      }
-    }
-
-    // Hazards
-    for (const h of run.hazards) {
-      if (h.type === 'pin') {
-        ctx.fillStyle = pal.accent;
-        ctx.beginPath();
-        if (h.rail === 'bot') {
-          ctx.moveTo(h.x, RAIL_BOT);
-          ctx.lineTo(h.x + h.w / 2, RAIL_BOT - h.h);
-          ctx.lineTo(h.x + h.w, RAIL_BOT);
-        } else {
-          ctx.moveTo(h.x, RAIL_TOP);
-          ctx.lineTo(h.x + h.w / 2, RAIL_TOP + h.h);
-          ctx.lineTo(h.x + h.w, RAIL_TOP);
-        }
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        // Draft bar / pulse bar
-        const y = h.rail === 'top' ? RAIL_TOP : RAIL_BOT - h.h;
-        if (h.pulse) {
-          // Outline showing full settle height
-          ctx.strokeStyle = pal.accent;
-          ctx.lineWidth = 1;
-          ctx.setLineDash([3, 3]);
-          const oy = h.rail === 'top' ? RAIL_TOP : RAIL_BOT - h.hTarget;
-          ctx.strokeRect(h.x, oy, h.w, h.hTarget);
-          ctx.setLineDash([]);
-        }
-        ctx.fillStyle = h.pulse ? pal.accent : pal.text;
-        roundRect(ctx, h.x, y, h.w, h.h, 5);
-        ctx.fill();
-        ctx.strokeStyle = pal.borderStrong;
-        ctx.lineWidth = 1;
-        roundRect(ctx, h.x + 4, y + 4, h.w - 8, h.h - 8, 3);
-        ctx.stroke();
-      }
-    }
-
-    // Minimalist inked snake with active costume (hitbox remains strictly on the head)
-    const cos = getActiveCostume(pal);
-    const cc = resolveCostumeColors(cos, pal);
-    const bodyColor = mode === 'hitstop' ? pal.accent : cc.body;
-    const drawTail = !settings.reducedMotion && run.trail.length > 1;
-
-    if (cos.halo && mode !== 'hitstop') {
-      ctx.save();
-      ctx.strokeStyle = cc.spine;
-      ctx.globalAlpha = 0.25;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(px, run.y, 20, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    if (drawTail) {
-      const len = run.trail.length;
-      if (cc.outline && mode !== 'hitstop') {
-        for (let i = 1; i < len; i++) {
-          const a = run.trail[i - 1], b = run.trail[i];
-          const t = i / (len - 1);
-          ctx.strokeStyle = cc.outline;
-          ctx.lineCap = 'round';
-          ctx.lineWidth = 6.5 + t * 14.5;
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        }
-      }
-      for (let i = 1; i < len; i++) {
-        const a = run.trail[i - 1], b = run.trail[i];
-        const t = i / (len - 1);
-        ctx.strokeStyle = bodyColor;
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 4 + t * 14;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      }
-      if (cos.lineSpine && mode !== 'hitstop') {
-        ctx.strokeStyle = cc.spine;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        for (let i = Math.max(1, Math.floor(len * 0.22)); i < len; i++) {
-          const pt = run.trail[i];
-          if (i === Math.max(1, Math.floor(len * 0.22))) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
-        }
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = mode === 'hitstop' ? pal.surface : cc.spine;
-        for (let i = Math.max(2, Math.floor(len * 0.28)); i < len - 1; i += 4) {
-          const pt = run.trail[i];
-          const t = i / (len - 1);
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 1.5 + t * 1.4, 0, Math.PI * 2);
-          ctx.fill();
-          if (cos.doubleRing && mode !== 'hitstop') {
-            ctx.strokeStyle = cc.body;
-            ctx.lineWidth = 1;
-            ctx.stroke();
-          }
-        }
-      }
-    } else {
-      if (cc.outline && mode !== 'hitstop') {
-        ctx.strokeStyle = cc.outline; ctx.lineCap = 'round'; ctx.lineWidth = 13;
-        ctx.beginPath(); ctx.moveTo(px - 38, run.y); ctx.lineTo(px, run.y); ctx.stroke();
-      }
-      ctx.strokeStyle = bodyColor; ctx.lineCap = 'round'; ctx.lineWidth = 10;
-      ctx.beginPath(); ctx.moveTo(px - 38, run.y); ctx.lineTo(px, run.y); ctx.stroke();
-    }
-
-    let headAngle = 0;
-    if (run.snapT < 1 && !settings.reducedMotion) {
-      const dir = run.targetY < run.startY ? -1 : 1;
-      headAngle = dir * Math.pow(1 - run.snapT, 2) * 0.55;
-    }
-
-    ctx.save();
-    ctx.translate(px, run.y);
-    ctx.rotate(headAngle);
-
-    if (!settings.reducedMotion && ((run.snapT < 0.75) || Math.sin(run.time * 7) > 0.88)) {
-      ctx.strokeStyle = cc.tongue;
-      ctx.lineWidth = 1.6;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(13, 0); ctx.lineTo(21, 0);
-      ctx.moveTo(21, 0); ctx.lineTo(25, -3.5);
-      ctx.moveTo(21, 0); ctx.lineTo(25, 3.5);
-      ctx.stroke();
-    }
-
-    if (cos.crest && mode !== 'hitstop') {
-      ctx.fillStyle = cc.spine;
-      ctx.beginPath();
-      ctx.moveTo(-12, -8); ctx.lineTo(-19, -14); ctx.lineTo(-6, -10);
-      ctx.moveTo(-12, 8); ctx.lineTo(-19, 14); ctx.lineTo(-6, 10);
-      ctx.fill();
-    }
-
-    ctx.fillStyle = bodyColor;
-    roundRect(ctx, -14, -11, 30, 22, 10);
-    ctx.fill();
-    if (cc.outline && mode !== 'hitstop') {
-      ctx.strokeStyle = cc.outline;
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = mode === 'hitstop' ? pal.surface : cc.brow;
-    roundRect(ctx, -6, -3.5, 9, 7, 3);
-    ctx.fill();
-
-    const eyeY = run.rail === 'bot' ? -5.2 : 5.2;
-    ctx.fillStyle = pal.surface;
-    ctx.beginPath(); ctx.arc(8, eyeY, 2.7, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#191815';
-    ctx.beginPath(); ctx.arc(9, eyeY, 1.2, 0, Math.PI * 2); ctx.fill();
-
-    ctx.restore();
-
     // Pulses
     for (const p of run.pulses) {
       ctx.save();
+      ctx.globalAlpha = Math.max(0, p.a) * 0.7;
       ctx.strokeStyle = pal.accent;
-      ctx.globalAlpha = Math.max(0, p.a);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -1929,30 +1759,32 @@
       ctx.restore();
     }
 
-    // Floating score pops
+    // Floaters
+    ctx.save();
     for (const f of run.floaters) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - f.t / 0.9);
-      ctx.fillStyle = pal.accent;
-      ctx.font = `600 13px Inter, system-ui, sans-serif`;
+      const alpha = Math.max(0, 1 - f.t / 0.9);
+      ctx.globalAlpha = alpha;
+      ctx.font = f.center ? '600 13px "Inter", system-ui, sans-serif' : '600 12px "Inter", system-ui, sans-serif';
       ctx.textAlign = f.center ? 'center' : 'left';
-      ctx.fillText(f.text, f.x, f.y);
-      ctx.restore();
-    }
-
-    // First-run flip arrow hint directly near stone
-    if (run.showCue && run.hazards.length > 0 && run.hazards[0].x - px < 220 && run.hazards[0].x > px) {
-      ctx.save();
       ctx.fillStyle = pal.accent;
-      ctx.font = '600 12px Inter, system-ui, sans-serif';
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.restore();
+
+    // First-run diegetic cue label
+    if (run.showCue) {
+      ctx.save();
+      ctx.font = '600 12px "Inter", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('TAP / SPACE ↑', px, RAIL_TOP + 30);
+      ctx.fillStyle = pal.accent;
+      ctx.fillText('TAP / SPACE ↑', px + 44, (RAIL_TOP + RAIL_BOT) / 2 - 6);
       ctx.restore();
     }
 
     ctx.restore();
   }
 
+  
   function roundRect(c, x, y, w, h, r) {
     c.beginPath();
     c.moveTo(x + r, y);
@@ -2117,7 +1949,7 @@
     const cos = COSTUMES.find(x => x.id === previewCostumeId) || COSTUMES[0];
     const cc = resolveCostumeColors(cos, pal);
     const unlocked = records.bestScore >= cos.unlock;
-    const t = (ts - previewStart) / 1000;
+    const t = Math.max(0, (ts - previewStart) / 1000);
     const w = cv.width, h = cv.height;
 
     c.clearRect(0, 0, w, h);
